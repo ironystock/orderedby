@@ -21,6 +21,9 @@ export const CUSTOM_ID_PREFIX = {
   ROLE_SELECT: "ob:role:select:",
   SUPPORT_OPEN: "ob:support:open:",
   SUPPORT_CLOSE: "ob:support:close",
+  APP_OPEN: "ob:app:open:",
+  APP_APPROVE: "ob:app:approve:",
+  APP_DENY: "ob:app:deny:",
 } as const;
 
 export interface MentionContext {
@@ -160,6 +163,15 @@ function buildComponentRows(
         rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(btn));
         break;
       }
+      case "application_form": {
+        const btn = new ButtonBuilder()
+          .setCustomId(`${CUSTOM_ID_PREFIX.APP_OPEN}${panelKey}:${idx}`)
+          .setLabel(comp.label)
+          .setStyle(toButtonStyle(comp.style));
+        if (comp.emoji) btn.setEmoji(comp.emoji);
+        rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(btn));
+        break;
+      }
       case "link_buttons": {
         const row = new ActionRowBuilder<ButtonBuilder>();
         for (const item of comp.buttons) {
@@ -206,11 +218,14 @@ function buildComponentRows(
           options.push(opt);
         }
         if (options.length > 0) {
+          const maxValues = comp.exclusive
+            ? 1
+            : Math.min(comp.maxValues ?? options.length, options.length);
           const menu = new StringSelectMenuBuilder()
             .setCustomId(`${CUSTOM_ID_PREFIX.ROLE_SELECT}${panelKey}:${idx}`)
             .setPlaceholder(comp.placeholder)
-            .setMinValues(comp.minValues)
-            .setMaxValues(Math.min(comp.maxValues ?? options.length, options.length))
+            .setMinValues(Math.min(comp.minValues, maxValues))
+            .setMaxValues(maxValues)
             .addOptions(options);
           rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu));
         }

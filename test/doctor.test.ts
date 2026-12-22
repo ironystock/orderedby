@@ -93,6 +93,7 @@ function makeBlueprint(overrides: Partial<GuildBlueprint> = {}): GuildBlueprint 
     panels: [],
     autoMod: [],
     emojis: [],
+    stickers: [],
     bot: {
       staffRoleKeys: ["admin"],
       adminRoleKeys: ["admin"],

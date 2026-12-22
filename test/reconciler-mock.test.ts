@@ -521,6 +521,7 @@ function makeSampleBlueprint(): GuildBlueprint {
       },
     ],
     emojis: [],
+    stickers: [],
     bot: {
       staffRoleKeys: ["admin"],
       adminRoleKeys: ["admin"],

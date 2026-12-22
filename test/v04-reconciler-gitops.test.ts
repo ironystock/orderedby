@@ -314,6 +314,7 @@ test("v0.4 asset hashing detects icon and emoji file edits and re-uploads cleanl
       panels: [],
       autoMod: [],
       emojis: [{ key: "logo", name: "studio_logo", imagePath: "./logo.png" }],
+      stickers: [],
       bot: {
         staffRoleKeys: [],
         adminRoleKeys: [],
@@ -401,6 +402,7 @@ test("v0.4 reorders out-of-order channels and prunes removed panels, AutoMod, an
         },
       ],
       emojis: [{ key: "badge", name: "badge", imagePath: "./badge.png" }],
+      stickers: [],
       bot: {
         staffRoleKeys: [],
         adminRoleKeys: [],

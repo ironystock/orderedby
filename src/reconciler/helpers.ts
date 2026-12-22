@@ -30,6 +30,7 @@ export interface PlanItem {
     | "channel"
     | "automod"
     | "emoji"
+    | "sticker"
     | "panel";
   key: string;
   name: string;
@@ -131,7 +132,8 @@ export function toDiscordChannelType(
   | ChannelType.GuildText
   | ChannelType.GuildAnnouncement
   | ChannelType.GuildForum
-  | ChannelType.GuildVoice {
+  | ChannelType.GuildVoice
+  | ChannelType.GuildStageVoice {
   switch (type) {
     case "text":
       return ChannelType.GuildText;
@@ -141,6 +143,8 @@ export function toDiscordChannelType(
       return hasCommunity ? ChannelType.GuildForum : ChannelType.GuildText;
     case "voice":
       return ChannelType.GuildVoice;
+    case "stage":
+      return hasCommunity ? ChannelType.GuildStageVoice : ChannelType.GuildVoice;
   }
 }
 
@@ -305,7 +309,7 @@ export function overwritesDiffer(
 }
 
 export function normalizeChannelName(name: string, type: ChannelSpec["type"]): string {
-  if (type === "voice") return name;
+  if (type === "voice" || type === "stage") return name;
   return name.toLowerCase().replace(/\s+/g, "-");
 }
 

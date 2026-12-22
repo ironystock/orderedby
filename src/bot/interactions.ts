@@ -31,6 +31,7 @@ import {
 } from "./context.js";
 
 const SUPPORT_MODAL_PREFIX = "ob:support:modal:";
+const APP_MODAL_PREFIX = "ob:app:modal:";
 
 function normalizeCustomId(id: string): string {
   // Backwards-compatible support for panels/threads created under the pre-rename "gf:" prefix
@@ -104,12 +105,161 @@ export async function handleButtonInteraction(
         flags: MessageFlags.Ephemeral,
       });
     } else {
+      // Check if this role belongs to an exclusive role_buttons group
+      const removedSiblings: string[] = [];
+      for (const panel of ctx.blueprint.panels) {
+        for (const comp of panel.components) {
+          if (
+            comp.type === "role_buttons" &&
+            comp.exclusive &&
+            comp.roleKeys.includes(roleKey)
+          ) {
+            for (const siblingKey of comp.roleKeys) {
+              if (siblingKey === roleKey) continue;
+              const siblingId = resolveRoleId(interaction.guild, ctx, siblingKey);
+              if (siblingId && member.roles.cache.has(siblingId)) {
+                await member.roles.remove(siblingId, "Switched exclusive role via panel");
+                const sibSpec = ctx.blueprint.roles.find((r) => r.key === siblingKey);
+                if (sibSpec) removedSiblings.push(sibSpec.name);
+              }
+            }
+          }
+        }
+      }
+
       await member.roles.add(roleId, "Self-assigned via role panel");
+      const suffix =
+        removedSiblings.length > 0
+          ? ` (removed **${removedSiblings.join(", ")}**)`
+          : "";
       await interaction.reply({
-        content: `Added **${spec.name}**!`,
+        content: `Added **${spec.name}**!${suffix}`,
         flags: MessageFlags.Ephemeral,
       });
     }
+    return;
+  }
+
+  // 2b. Open application / intake form modal
+  if (id.startsWith(CUSTOM_ID_PREFIX.APP_OPEN)) {
+    const rest = id.slice(CUSTOM_ID_PREFIX.APP_OPEN.length);
+    const [panelKey, idxStr] = rest.split(":");
+    const panel = ctx.blueprint.panels.find((p) => p.key === panelKey);
+    const comp = panel?.components[Number(idxStr)];
+    if (!comp || comp.type !== "application_form") {
+      await interaction.reply({
+        content: "This application form is out of date. Ask staff to run `/server sync`.",
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    const modal = new ModalBuilder()
+      .setCustomId(`${APP_MODAL_PREFIX}${panelKey}:${idxStr}`)
+      .setTitle(comp.modalTitle);
+
+    for (const field of comp.fields.slice(0, 5)) {
+      const input = new TextInputBuilder()
+        .setCustomId(field.key)
+        .setLabel(field.label)
+        .setStyle(
+          field.style === "paragraph" ? TextInputStyle.Paragraph : TextInputStyle.Short,
+        )
+        .setMaxLength(field.maxLength)
+        .setRequired(field.required);
+      if (field.placeholder) input.setPlaceholder(field.placeholder);
+      modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(input));
+    }
+
+    await interaction.showModal(modal);
+    return;
+  }
+
+  // 2c. Approve or Deny an application submission (Staff only)
+  if (
+    id.startsWith(CUSTOM_ID_PREFIX.APP_APPROVE) ||
+    id.startsWith(CUSTOM_ID_PREFIX.APP_DENY)
+  ) {
+    if (!isStaff(member, ctx)) {
+      await interaction.reply({
+        content: "Only staff can review applications.",
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+    const isApprove = id.startsWith(CUSTOM_ID_PREFIX.APP_APPROVE);
+    const prefix = isApprove ? CUSTOM_ID_PREFIX.APP_APPROVE : CUSTOM_ID_PREFIX.APP_DENY;
+    const [panelKey, idxStr, applicantId] = id.slice(prefix.length).split(":");
+    const panel = ctx.blueprint.panels.find((p) => p.key === panelKey);
+    const comp = panel?.components[Number(idxStr)];
+
+    let roleGrantNote = "";
+    if (isApprove && comp?.type === "application_form" && comp.grantRoleKey && applicantId) {
+      const roleId = resolveRoleId(interaction.guild, ctx, comp.grantRoleKey);
+      const applicantMember = await interaction.guild.members
+        .fetch(applicantId)
+        .catch(() => null);
+      if (roleId && applicantMember) {
+        await applicantMember.roles.add(roleId, `Application approved by ${interaction.user.tag}`);
+        const roleSpec = ctx.blueprint.roles.find((r) => r.key === comp.grantRoleKey);
+        roleGrantNote = ` Granted **${roleSpec?.name ?? comp.grantRoleKey}**.`;
+      }
+    }
+
+    const statusLabel = isApprove ? "Approved" : "Denied";
+    const statusColor = resolveBrandColor(isApprove ? "success" : "danger", ctx.blueprint);
+
+    const existingEmbed = interaction.message.embeds[0];
+    const updatedEmbed = existingEmbed
+      ? EmbedBuilder.from(existingEmbed)
+      : new EmbedBuilder().setTitle("Application");
+    updatedEmbed
+      .setColor(statusColor)
+      .setFooter({ text: `${statusLabel} by ${interaction.user.tag}` })
+      .setTimestamp();
+
+    const disabledRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`ob:app:done:approve:${applicantId ?? "0"}`)
+        .setLabel(isApprove ? "Approved" : "Approve")
+        .setStyle(ButtonStyle.Success)
+        .setDisabled(true),
+      new ButtonBuilder()
+        .setCustomId(`ob:app:done:deny:${applicantId ?? "0"}`)
+        .setLabel(!isApprove ? "Denied" : "Deny")
+        .setStyle(ButtonStyle.Danger)
+        .setDisabled(true),
+    );
+
+    await interaction.update({
+      embeds: [updatedEmbed],
+      components: [disabledRow],
+    });
+
+    if (applicantId) {
+      const applicantUser = await interaction.client.users.fetch(applicantId).catch(() => null);
+      if (applicantUser) {
+        await applicantUser
+          .send(
+            `Your **${comp?.type === "application_form" ? comp.modalTitle : "application"}** in **${interaction.guild.name}** was **${statusLabel.toLowerCase()}**.${roleGrantNote}`,
+          )
+          .catch(() => null);
+      }
+    }
+
+    await sendModLog(
+      interaction.guild,
+      ctx,
+      new EmbedBuilder()
+        .setColor(statusColor)
+        .setTitle(`Application ${statusLabel}`)
+        .addFields(
+          { name: "Applicant", value: applicantId ? `<@${applicantId}>` : "Unknown", inline: true },
+          { name: "Reviewed by", value: `<@${interaction.user.id}>`, inline: true },
+          ...(roleGrantNote ? [{ name: "Role", value: roleGrantNote.trim() }] : []),
+        )
+        .setTimestamp(),
+    );
     return;
   }
 
@@ -298,6 +448,61 @@ export async function handleModalSubmitInteraction(
 ): Promise<void> {
   if (!interaction.guild) return;
   const id = normalizeCustomId(interaction.customId);
+
+  if (id.startsWith(APP_MODAL_PREFIX)) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const [panelKey, idxStr] = id.slice(APP_MODAL_PREFIX.length).split(":");
+    const panel = ctx.blueprint.panels.find((p) => p.key === panelKey);
+    const comp = panel?.components[Number(idxStr)];
+
+    if (!comp || comp.type !== "application_form") {
+      await interaction.editReply({
+        content: "This application form is no longer active.",
+      });
+      return;
+    }
+
+    const reviewCh = resolveChannel(interaction.guild, ctx, comp.reviewChannelKey);
+    if (!reviewCh || !reviewCh.isTextBased()) {
+      await interaction.editReply({
+        content: `Review channel "${comp.reviewChannelKey}" could not be found.`,
+      });
+      return;
+    }
+
+    const embed = new EmbedBuilder()
+      .setColor(hexToInt(ctx.blueprint.brand.accentColor))
+      .setTitle(`Application: ${comp.modalTitle}`)
+      .setDescription(`Submitted by <@${interaction.user.id}> (${interaction.user.tag})`)
+      .setTimestamp();
+
+    for (const field of comp.fields.slice(0, 5)) {
+      const value = interaction.fields.getTextInputValue(field.key)?.trim() || "(none)";
+      embed.addFields({ name: field.label, value: value.slice(0, 1024) });
+    }
+
+    const reviewRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`${CUSTOM_ID_PREFIX.APP_APPROVE}${panelKey}:${idxStr}:${interaction.user.id}`)
+        .setLabel("Approve")
+        .setStyle(ButtonStyle.Success),
+      new ButtonBuilder()
+        .setCustomId(`${CUSTOM_ID_PREFIX.APP_DENY}${panelKey}:${idxStr}:${interaction.user.id}`)
+        .setLabel("Deny")
+        .setStyle(ButtonStyle.Danger),
+    );
+
+    await (reviewCh as TextChannel).send({
+      embeds: [embed],
+      components: [reviewRow],
+    });
+
+    await interaction.editReply({
+      content: "Thanks! Your application has been submitted for staff review.",
+    });
+    return;
+  }
+
   if (!id.startsWith(SUPPORT_MODAL_PREFIX)) return;
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });

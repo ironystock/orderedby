@@ -69,6 +69,8 @@ function fromChannelType(type: ChannelType): ChannelSpec["type"] | null {
       return "forum";
     case ChannelType.GuildVoice:
       return "voice";
+    case ChannelType.GuildStageVoice:
+      return "stage";
     default:
       return null;
   }
@@ -153,9 +155,12 @@ export async function exportGuildWithState(guild: Guild): Promise<ExportWithStat
       permissions: exportOverwrites(ch, guild.id, roleKeyById),
     };
 
-    if (ch.type === ChannelType.GuildVoice) {
+    if (ch.type === ChannelType.GuildVoice || ch.type === ChannelType.GuildStageVoice) {
       const voice = ch as VoiceChannel;
       if (voice.userLimit > 0) spec.userLimit = voice.userLimit;
+      if ("bitrate" in voice && typeof voice.bitrate === "number" && voice.bitrate >= 8000) {
+        spec.bitrate = voice.bitrate;
+      }
     }
 
     if (ch.type === ChannelType.GuildForum) {
@@ -329,6 +334,7 @@ export async function exportGuildWithState(guild: Guild): Promise<ExportWithStat
     panels: [],
     autoMod,
     emojis: [],
+    stickers: [],
     bot: {
       staffRoleKeys: [],
       adminRoleKeys: [],

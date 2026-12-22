@@ -138,6 +138,32 @@ export function validateBlueprintObject(
   checkAssetRef(bp.server.iconPath, "server.iconPath");
   checkAssetRef(bp.server.bannerPath, "server.bannerPath");
 
+  for (const [idx, role] of bp.roles.entries()) {
+    checkAssetRef(role.iconPath, `roles[${idx}].iconPath`);
+  }
+
+  if (bp.server.welcomeScreen) {
+    for (const [idx, wc] of bp.server.welcomeScreen.channels.entries()) {
+      checkChannelRef(wc.channelKey, `server.welcomeScreen.channels[${idx}].channelKey`);
+    }
+  }
+
+  if (bp.server.onboarding) {
+    for (const [idx, chKey] of bp.server.onboarding.defaultChannelKeys.entries()) {
+      checkChannelRef(chKey, `server.onboarding.defaultChannelKeys[${idx}]`);
+    }
+    for (const [pIdx, prompt] of bp.server.onboarding.prompts.entries()) {
+      for (const [oIdx, opt] of prompt.options.entries()) {
+        for (const chKey of opt.channelKeys) {
+          checkChannelRef(chKey, `server.onboarding.prompts[${pIdx}].options[${oIdx}].channelKeys`);
+        }
+        for (const rKey of opt.roleKeys) {
+          checkRoleRef(rKey, `server.onboarding.prompts[${pIdx}].options[${oIdx}].roleKeys`);
+        }
+      }
+    }
+  }
+
   // 3. Brand project refs
   for (const [idx, proj] of bp.brand.projects.entries()) {
     checkChannelRef(proj.channelKey, `brand.projects[${idx}].channelKey`);
@@ -203,6 +229,24 @@ export function validateBlueprintObject(
             });
           }
         }
+      } else if (comp.type === "application_form") {
+        actionRowsUsed += 1;
+        const reviewCh = channelMap.get(comp.reviewChannelKey);
+        if (!reviewCh) {
+          errors.push({
+            path: `panels[${idx}].components[${cIdx}].reviewChannelKey`,
+            message: `Unknown channel key "${comp.reviewChannelKey}"`,
+          });
+        } else if (reviewCh.type !== "text" && reviewCh.type !== "announcement") {
+          errors.push({
+            path: `panels[${idx}].components[${cIdx}].reviewChannelKey`,
+            message: `Application review channel "${comp.reviewChannelKey}" must be a text or announcement channel`,
+          });
+        }
+        checkRoleRef(
+          comp.grantRoleKey,
+          `panels[${idx}].components[${cIdx}].grantRoleKey`,
+        );
       } else {
         actionRowsUsed += 1;
       }
@@ -240,7 +284,7 @@ export function validateBlueprintObject(
     }
   }
 
-  // 6. Emojis validation
+  // 6. Emojis & Stickers validation
   const emojiKeys = new Set<string>();
   for (const [idx, emoji] of bp.emojis.entries()) {
     if (emojiKeys.has(emoji.key)) {
@@ -251,6 +295,18 @@ export function validateBlueprintObject(
     }
     emojiKeys.add(emoji.key);
     checkAssetRef(emoji.imagePath, `emojis[${idx}].imagePath`);
+  }
+
+  const stickerKeys = new Set<string>();
+  for (const [idx, sticker] of bp.stickers.entries()) {
+    if (stickerKeys.has(sticker.key)) {
+      errors.push({
+        path: `stickers[${idx}].key`,
+        message: `Duplicate sticker key "${sticker.key}"`,
+      });
+    }
+    stickerKeys.add(sticker.key);
+    checkAssetRef(sticker.imagePath, `stickers[${idx}].imagePath`);
   }
 
   // 7. Bot config refs

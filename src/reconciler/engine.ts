@@ -8,6 +8,8 @@ import {
   type Guild,
   type GuildBasedChannel,
   type GuildChannelCreateOptions,
+  GuildOnboardingMode,
+  GuildOnboardingPromptType,
   type GuildTextBasedChannel,
   OverwriteType,
   PermissionsBitField,
@@ -23,7 +25,11 @@ import type {
   GuildBlueprint,
 } from "../schema/blueprint.js";
 import { resolveBlueprintAsset } from "../schema/validate.js";
-import { type GuildState, hashAssetFile, saveGuildState } from "../state/store.js";
+import { type GuildState, hashAssetFile, hashPayload, saveGuildState } from "../state/store.js";
+
+function hashAssetString(value: string): string {
+  return hashPayload(value);
+}
 import {
   type NormalizedOverwrite,
   type PlanItem,
@@ -141,7 +147,13 @@ function findExistingChannel(
   );
 }
 
-function getRoleChanges(existing: Role, spec: GuildBlueprint["roles"][number]): string[] {
+function getRoleChanges(
+  existing: Role,
+  spec: GuildBlueprint["roles"][number],
+  hasRoleIcons: boolean,
+  state: GuildState,
+  baseDir: string,
+): string[] {
   const changes: string[] = [];
   if (existing.name !== spec.name) changes.push(`name: "${existing.name}" -> "${spec.name}"`);
   const targetColor = hexToInt(spec.color);
@@ -156,6 +168,18 @@ function getRoleChanges(existing: Role, spec: GuildBlueprint["roles"][number]): 
   const desiredBits = permissionsToBitfield(spec.permissions);
   if (existing.permissions.bitfield !== desiredBits) {
     changes.push(`permissions updated`);
+  }
+  if (hasRoleIcons) {
+    if (spec.unicodeEmoji !== undefined && (existing.unicodeEmoji ?? null) !== spec.unicodeEmoji) {
+      changes.push(`unicodeEmoji updated`);
+    }
+    if (spec.iconPath) {
+      const iconHash = hashAssetFile(resolveBlueprintAsset(baseDir, spec.iconPath));
+      const prevHash = state.assetHashes?.[`role-icon:${spec.key}`];
+      if (!existing.icon || (iconHash && prevHash && prevHash !== iconHash)) {
+        changes.push(`icon from ${spec.iconPath}`);
+      }
+    }
   }
   return changes;
 }
@@ -348,13 +372,13 @@ function getChannelChanges(
     changes.push(`parent category updated`);
   }
 
-  if ("topic" in existing && spec.type !== "voice") {
+  if ("topic" in existing && spec.type !== "voice" && spec.type !== "stage") {
     const desiredTopic = spec.topic ?? null;
     if ((existing.topic ?? null) !== desiredTopic) {
       changes.push(`topic updated`);
     }
   }
-  if ("rateLimitPerUser" in existing && spec.type !== "voice") {
+  if ("rateLimitPerUser" in existing && spec.type !== "voice" && spec.type !== "stage") {
     if ((existing.rateLimitPerUser ?? 0) !== spec.slowmodeSeconds) {
       changes.push(`slowmode: ${existing.rateLimitPerUser ?? 0}s -> ${spec.slowmodeSeconds}s`);
     }
@@ -362,9 +386,21 @@ function getChannelChanges(
   if ("nsfw" in existing && existing.nsfw !== spec.nsfw) {
     changes.push(`nsfw: ${existing.nsfw} -> ${spec.nsfw}`);
   }
-  if (existing.type === ChannelType.GuildVoice && spec.userLimit !== undefined) {
+  if (
+    (existing.type === ChannelType.GuildVoice || existing.type === ChannelType.GuildStageVoice) &&
+    spec.userLimit !== undefined
+  ) {
     if (existing.userLimit !== spec.userLimit) {
       changes.push(`userLimit: ${existing.userLimit} -> ${spec.userLimit}`);
+    }
+  }
+  if (
+    (existing.type === ChannelType.GuildVoice || existing.type === ChannelType.GuildStageVoice) &&
+    spec.bitrate !== undefined &&
+    "bitrate" in existing
+  ) {
+    if (existing.bitrate !== spec.bitrate) {
+      changes.push(`bitrate: ${existing.bitrate} -> ${spec.bitrate}`);
     }
   }
   if (existing.type === ChannelType.GuildForum && spec.forumTags) {
@@ -396,17 +432,30 @@ export async function planGuild(
     guild.roles.fetch(),
     guild.channels.fetch(),
     guild.emojis.fetch().catch(() => null),
+    guild.stickers?.fetch().catch(() => null),
     guild.autoModerationRules.fetch().catch(() => null),
   ]);
 
   const items: PlanItem[] = [];
   const hasCommunity = guild.features.includes("COMMUNITY");
+  const hasRoleIcons = guild.features.includes("ROLE_ICONS");
   const effectiveRoleIds: Record<string, string> = { ...state.roles };
   const effectiveCategoryIds: Record<string, string> = { ...state.categories };
   const effectiveChannelIds: Record<string, string> = { ...state.channels };
 
   // 1. Roles
   for (const roleSpec of blueprint.roles) {
+    if ((roleSpec.iconPath || roleSpec.unicodeEmoji) && !hasRoleIcons) {
+      items.push({
+        resource: "role",
+        key: roleSpec.key,
+        name: roleSpec.name,
+        action: "warn",
+        changes: [
+          "Server does not have ROLE_ICONS (Boost Level 2); role icon/unicodeEmoji will be skipped.",
+        ],
+      });
+    }
     const existing = findExistingRole(guild, roleSpec.key, roleSpec.name, state);
     if (!existing) {
       items.push({
@@ -418,7 +467,7 @@ export async function planGuild(
       });
     } else {
       effectiveRoleIds[roleSpec.key] = existing.id;
-      const changes = getRoleChanges(existing, roleSpec);
+      const changes = getRoleChanges(existing, roleSpec, hasRoleIcons, state, options.baseDir);
       items.push({
         resource: "role",
         key: roleSpec.key,
@@ -469,14 +518,15 @@ export async function planGuild(
 
     for (const ch of cat.channels) {
       const existingCh = findExistingChannel(guild, ch, existingCat?.id, state);
-      if ((ch.type === "announcement" || ch.type === "forum") && !hasCommunity) {
+      if ((ch.type === "announcement" || ch.type === "forum" || ch.type === "stage") && !hasCommunity) {
+        const fallbackDesc = ch.type === "stage" ? "standard voice channel" : "standard text channel";
         items.push({
           resource: "channel",
           key: ch.key,
           name: ch.name,
           action: "warn",
           changes: [
-            `Guild does not have Community enabled; "${ch.type}" channel will fall back to standard text channel until Community is enabled in Server Settings.`,
+            `Guild does not have Community enabled; "${ch.type}" channel will fall back to ${fallbackDesc} until Community is enabled in Server Settings.`,
           ],
         });
       }
@@ -540,9 +590,55 @@ export async function planGuild(
       targetId: guild.id,
       changes: serverChanges,
     });
+
+    if (blueprint.server.welcomeScreen) {
+      if (!hasCommunity) {
+        items.push({
+          resource: "server",
+          key: "welcome-screen",
+          name: "Welcome Screen",
+          action: "warn",
+          changes: ["Guild does not have Community enabled; welcomeScreen sync will be skipped."],
+        });
+      } else {
+        const wsHash = hashAssetString(JSON.stringify(blueprint.server.welcomeScreen));
+        const changed = state.assetHashes?.["server:welcomeScreen"] !== wsHash;
+        items.push({
+          resource: "server",
+          key: "welcome-screen",
+          name: "Welcome Screen",
+          action: changed ? "update" : "noop",
+          targetId: guild.id,
+          changes: changed ? ["sync Community Welcome Screen"] : [],
+        });
+      }
+    }
+
+    if (blueprint.server.onboarding) {
+      if (!hasCommunity) {
+        items.push({
+          resource: "server",
+          key: "onboarding",
+          name: "Community Onboarding",
+          action: "warn",
+          changes: ["Guild does not have Community enabled; onboarding sync will be skipped."],
+        });
+      } else {
+        const obHash = hashAssetString(JSON.stringify(blueprint.server.onboarding));
+        const changed = state.assetHashes?.["server:onboarding"] !== obHash;
+        items.push({
+          resource: "server",
+          key: "onboarding",
+          name: "Community Onboarding",
+          action: changed ? "update" : "noop",
+          targetId: guild.id,
+          changes: changed ? ["sync Community Onboarding prompts & default channels"] : [],
+        });
+      }
+    }
   }
 
-  // 4. Emojis
+  // 4. Emojis & Stickers
   if (options.syncEmojis !== false) {
     for (const emojiSpec of blueprint.emojis) {
       const mappedId = state.emojis[emojiSpec.key];
@@ -560,6 +656,30 @@ export async function planGuild(
         targetId: existing?.id,
         changes: !existing
           ? [`from ${emojiSpec.imagePath}`]
+          : assetChanged
+            ? [`asset hash changed (${prevHash} -> ${currentHash})`]
+            : [],
+      });
+    }
+
+    for (const stickerSpec of blueprint.stickers ?? []) {
+      const mappedId = state.stickers?.[stickerSpec.key];
+      const existing =
+        (mappedId ? guild.stickers?.cache.get(mappedId) : undefined) ??
+        guild.stickers?.cache.find((s) => s.name === stickerSpec.name);
+      const currentHash = hashAssetFile(
+        resolveBlueprintAsset(options.baseDir, stickerSpec.imagePath),
+      );
+      const prevHash = state.assetHashes?.[`sticker:${stickerSpec.key}`];
+      const assetChanged = Boolean(existing && currentHash && prevHash && prevHash !== currentHash);
+      items.push({
+        resource: "sticker",
+        key: stickerSpec.key,
+        name: stickerSpec.name,
+        action: !existing ? "create" : assetChanged ? "update" : "noop",
+        targetId: existing?.id,
+        changes: !existing
+          ? [`from ${stickerSpec.imagePath}`]
           : assetChanged
             ? [`asset hash changed (${prevHash} -> ${currentHash})`]
             : [],
@@ -619,24 +739,42 @@ export async function planGuild(
           action: "create",
           changes: ["post managed panel message"],
         });
-      } else if (existingState.hash !== rendered.hash) {
-        items.push({
-          resource: "panel",
-          key: panel.key,
-          name: `#${panel.channelKey} (${panel.key})`,
-          action: "update",
-          targetId: existingState.messageId,
-          changes: [`content/embed/components hash ${existingState.hash} -> ${rendered.hash}`],
-        });
       } else {
-        items.push({
-          resource: "panel",
-          key: panel.key,
-          name: `#${panel.channelKey} (${panel.key})`,
-          action: "noop",
-          targetId: existingState.messageId,
-          changes: [],
-        });
+        const liveCh = guild.channels.cache.get(targetChannelId);
+        let messageMissing = false;
+        if (liveCh && liveCh.isTextBased()) {
+          const liveMsg = await (liveCh as GuildTextBasedChannel).messages
+            .fetch(existingState.messageId)
+            .catch(() => null);
+          if (!liveMsg) messageMissing = true;
+        }
+        if (messageMissing) {
+          items.push({
+            resource: "panel",
+            key: panel.key,
+            name: `#${panel.channelKey} (${panel.key})`,
+            action: "create",
+            changes: ["tracked panel message missing in channel (will recreate)"],
+          });
+        } else if (existingState.hash !== rendered.hash) {
+          items.push({
+            resource: "panel",
+            key: panel.key,
+            name: `#${panel.channelKey} (${panel.key})`,
+            action: "update",
+            targetId: existingState.messageId,
+            changes: [`content/embed/components hash ${existingState.hash} -> ${rendered.hash}`],
+          });
+        } else {
+          items.push({
+            resource: "panel",
+            key: panel.key,
+            name: `#${panel.channelKey} (${panel.key})`,
+            action: "noop",
+            targetId: existingState.messageId,
+            changes: [],
+          });
+        }
       }
     }
   }
@@ -704,6 +842,19 @@ export async function planGuild(
           resource: "emoji",
           key,
           name: `:${guild.emojis.cache.get(id)?.name ?? key}:`,
+          action: "delete",
+          targetId: id,
+          changes: ["removed from blueprint (--prune)"],
+        });
+      }
+    }
+    const bpStickerKeys = new Set((blueprint.stickers ?? []).map((s) => s.key));
+    for (const [key, id] of Object.entries(state.stickers ?? {})) {
+      if (!bpStickerKeys.has(key) && guild.stickers?.cache.has(id)) {
+        items.push({
+          resource: "sticker",
+          key,
+          name: guild.stickers.cache.get(id)?.name ?? key,
           action: "delete",
           targetId: id,
           changes: ["removed from blueprint (--prune)"],
@@ -840,6 +991,9 @@ export async function applyGuild(
   const warnings: string[] = [];
   const errors: string[] = [];
   const hasCommunity = guild.features.includes("COMMUNITY");
+  const hasRoleIcons = guild.features.includes("ROLE_ICONS");
+  state.assetHashes ??= {};
+  state.stickers ??= {};
 
   const botMember = await guild.members.fetchMe();
   const botHighestPosition = botMember.roles.highest.position;
@@ -851,39 +1005,73 @@ export async function applyGuild(
     const existing = findExistingRole(guild, roleSpec.key, roleSpec.name, state);
     const desiredPerms = new PermissionsBitField(permissionsToBitfield(roleSpec.permissions));
     const desiredColor = hexToInt(roleSpec.color);
+    const roleIconHash = roleSpec.iconPath
+      ? hashAssetFile(resolveBlueprintAsset(options.baseDir, roleSpec.iconPath))
+      : null;
 
     if (!existing) {
-      const created = await guild.roles.create({
+      const createRoleOpts: Parameters<Guild["roles"]["create"]>[0] = {
         name: roleSpec.name,
         colors: { primaryColor: desiredColor },
         hoist: roleSpec.hoist,
         mentionable: roleSpec.mentionable,
         permissions: desiredPerms,
         reason: "OrderedBy reconcile",
-      });
+      };
+      if (hasRoleIcons) {
+        if (roleSpec.iconPath) {
+          createRoleOpts.icon = readFileSync(
+            resolveBlueprintAsset(options.baseDir, roleSpec.iconPath),
+          );
+        } else if (roleSpec.unicodeEmoji) {
+          createRoleOpts.unicodeEmoji = roleSpec.unicodeEmoji;
+        }
+      }
+      const created = await guild.roles.create(createRoleOpts);
       createdAnyRole = true;
       state.roles[roleSpec.key] = created.id;
+      if (hasRoleIcons && roleIconHash) {
+        state.assetHashes[`role-icon:${roleSpec.key}`] = roleIconHash;
+      }
       managedRoles.push({ spec: roleSpec, role: created });
       applied.push(`+ role "${roleSpec.name}" (${created.id})`);
     } else {
       state.roles[roleSpec.key] = existing.id;
-      const changes = getRoleChanges(existing, roleSpec);
+      const changes = getRoleChanges(existing, roleSpec, hasRoleIcons, state, options.baseDir);
       if (changes.length > 0) {
         if (!existing.editable || existing.position >= botHighestPosition) {
           warnings.push(
             `Role "${existing.name}" is at or above the bot's highest role; move the bot role higher in Discord to manage it.`,
           );
         } else {
-          await existing.edit({
+          const editRoleOpts: Parameters<Role["edit"]>[0] = {
             name: roleSpec.name,
             colors: { primaryColor: desiredColor },
             hoist: roleSpec.hoist,
             mentionable: roleSpec.mentionable,
             permissions: desiredPerms,
             reason: "OrderedBy reconcile",
-          });
+          };
+          if (hasRoleIcons) {
+            if (roleSpec.iconPath) {
+              const prevHash = state.assetHashes[`role-icon:${roleSpec.key}`];
+              if (!existing.icon || (roleIconHash && prevHash && prevHash !== roleIconHash)) {
+                editRoleOpts.icon = readFileSync(
+                  resolveBlueprintAsset(options.baseDir, roleSpec.iconPath),
+                );
+              }
+            } else if (roleSpec.unicodeEmoji !== undefined) {
+              editRoleOpts.unicodeEmoji = roleSpec.unicodeEmoji;
+            }
+          }
+          await existing.edit(editRoleOpts);
+          if (hasRoleIcons && roleIconHash) {
+            state.assetHashes[`role-icon:${roleSpec.key}`] = roleIconHash;
+          }
           applied.push(`~ role "${roleSpec.name}" (${changes.join(", ")})`);
         }
+      } else if (hasRoleIcons && roleIconHash && existing.icon && !state.assetHashes[`role-icon:${roleSpec.key}`]) {
+        state.assetHashes[`role-icon:${roleSpec.key}`] = roleIconHash;
       }
       managedRoles.push({ spec: roleSpec, role: existing });
     }
@@ -972,12 +1160,13 @@ export async function applyGuild(
           permissionOverwrites: chOverwrites.overwrites,
           reason: "OrderedBy reconcile",
         };
-        if (targetType !== ChannelType.GuildVoice) {
+        if (targetType !== ChannelType.GuildVoice && targetType !== ChannelType.GuildStageVoice) {
           if (ch.topic) createOpts.topic = ch.topic;
           if (ch.slowmodeSeconds > 0) createOpts.rateLimitPerUser = ch.slowmodeSeconds;
         }
-        if (targetType === ChannelType.GuildVoice && ch.userLimit !== undefined) {
-          createOpts.userLimit = ch.userLimit;
+        if (targetType === ChannelType.GuildVoice || targetType === ChannelType.GuildStageVoice) {
+          if (ch.userLimit !== undefined) createOpts.userLimit = ch.userLimit;
+          if (ch.bitrate !== undefined) createOpts.bitrate = ch.bitrate;
         }
         if (targetType === ChannelType.GuildForum) {
           if (ch.forumTags?.length) {
@@ -1012,12 +1201,16 @@ export async function applyGuild(
           state.roles,
         );
         if (changes.length > 0) {
-          if (existingCh.type === ChannelType.GuildVoice) {
+          if (
+            existingCh.type === ChannelType.GuildVoice ||
+            existingCh.type === ChannelType.GuildStageVoice
+          ) {
             await (existingCh as VoiceChannel).edit({
               name: desiredName,
               parent: category.id,
               nsfw: ch.nsfw,
               userLimit: ch.userLimit,
+              bitrate: ch.bitrate,
               permissionOverwrites: chOverwrites.overwrites,
               reason: "OrderedBy reconcile",
             });
@@ -1216,6 +1409,87 @@ export async function applyGuild(
       }
       if (seeded) saveGuildState(statePath, state);
     }
+
+    // Community Welcome Screen
+    if (blueprint.server.welcomeScreen && hasCommunity) {
+      const wsHash = hashAssetString(JSON.stringify(blueprint.server.welcomeScreen));
+      if (state.assetHashes["server:welcomeScreen"] !== wsHash && typeof guild.editWelcomeScreen === "function") {
+        try {
+          await guild.editWelcomeScreen({
+            enabled: blueprint.server.welcomeScreen.enabled,
+            description: blueprint.server.welcomeScreen.description,
+            welcomeChannels: blueprint.server.welcomeScreen.channels
+              .map((wc) => {
+                const chId = state.channels[wc.channelKey];
+                return chId
+                  ? {
+                      channel: chId,
+                      description: wc.description,
+                      emoji: wc.emoji,
+                    }
+                  : null;
+              })
+              .filter((x): x is NonNullable<typeof x> => x !== null),
+          });
+          state.assetHashes["server:welcomeScreen"] = wsHash;
+          saveGuildState(statePath, state);
+          applied.push(`~ server welcome screen`);
+        } catch (err) {
+          warnings.push(
+            `Welcome Screen sync skipped: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      }
+    }
+
+    // Community Onboarding
+    if (blueprint.server.onboarding && hasCommunity) {
+      const obHash = hashAssetString(JSON.stringify(blueprint.server.onboarding));
+      if (state.assetHashes["server:onboarding"] !== obHash && typeof guild.editOnboarding === "function") {
+        try {
+          const ob = blueprint.server.onboarding;
+          await guild.editOnboarding({
+            enabled: ob.enabled,
+            mode:
+              ob.mode === "advanced"
+                ? GuildOnboardingMode.OnboardingAdvanced
+                : GuildOnboardingMode.OnboardingDefault,
+            defaultChannels: ob.defaultChannelKeys
+              .map((k) => state.channels[k])
+              .filter((id): id is string => Boolean(id)),
+            prompts: ob.prompts.map((p) => ({
+              title: p.title,
+              singleSelect: p.singleSelect,
+              required: p.required,
+              inOnboarding: p.inOnboarding,
+              type:
+                p.type === "dropdown"
+                  ? GuildOnboardingPromptType.Dropdown
+                  : GuildOnboardingPromptType.MultipleChoice,
+              options: p.options.map((opt) => ({
+                title: opt.title,
+                description: opt.description,
+                emoji: opt.emoji,
+                channels: opt.channelKeys
+                  .map((k) => state.channels[k])
+                  .filter((id): id is string => Boolean(id)),
+                roles: opt.roleKeys
+                  .map((k) => state.roles[k])
+                  .filter((id): id is string => Boolean(id)),
+              })),
+            })),
+            reason: "OrderedBy reconcile",
+          });
+          state.assetHashes["server:onboarding"] = obHash;
+          saveGuildState(statePath, state);
+          applied.push(`~ server onboarding`);
+        } catch (err) {
+          warnings.push(
+            `Onboarding sync skipped: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      }
+    }
   }
 
   // 4. Emojis
@@ -1255,6 +1529,47 @@ export async function applyGuild(
       } catch (err) {
         warnings.push(
           `Emoji :${emojiSpec.name}: skipped: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+
+    for (const stickerSpec of blueprint.stickers ?? []) {
+      const mappedId = state.stickers[stickerSpec.key];
+      const existing =
+        (mappedId ? guild.stickers?.cache.get(mappedId) : undefined) ??
+        guild.stickers?.cache.find((s) => s.name === stickerSpec.name);
+      const assetPath = resolveBlueprintAsset(options.baseDir, stickerSpec.imagePath);
+      const currentHash = hashAssetFile(assetPath);
+      const hashKey = `sticker:${stickerSpec.key}`;
+      const prevHash = state.assetHashes[hashKey];
+      const assetChanged = Boolean(existing && currentHash && prevHash && prevHash !== currentHash);
+
+      if (existing && !assetChanged) {
+        state.stickers[stickerSpec.key] = existing.id;
+        if (currentHash && !prevHash) state.assetHashes[hashKey] = currentHash;
+        continue;
+      }
+      if (!guild.stickers) continue;
+      try {
+        if (existing && assetChanged) {
+          await existing.delete("OrderedBy sticker asset update");
+        }
+        const file = readFileSync(assetPath);
+        const created = await guild.stickers.create({
+          file,
+          name: stickerSpec.name,
+          tags: stickerSpec.tags,
+          description: stickerSpec.description ?? "",
+          reason: "OrderedBy reconcile",
+        });
+        state.stickers[stickerSpec.key] = created.id;
+        if (currentHash) state.assetHashes[hashKey] = currentHash;
+        applied.push(
+          assetChanged ? `~ sticker "${stickerSpec.name}" (updated asset)` : `+ sticker "${stickerSpec.name}"`,
+        );
+      } catch (err) {
+        warnings.push(
+          `Sticker "${stickerSpec.name}" skipped: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     }
@@ -1399,6 +1714,21 @@ export async function applyGuild(
         }
         delete state.emojis[key];
         if (state.assetHashes) delete state.assetHashes[`emoji:${key}`];
+      }
+    }
+
+    const bpStickerKeys = new Set((blueprint.stickers ?? []).map((s) => s.key));
+    for (const [key, id] of Object.entries(state.stickers ?? {})) {
+      if (!bpStickerKeys.has(key)) {
+        const sticker = guild.stickers?.cache.get(id);
+        if (sticker) {
+          await sticker.delete("OrderedBy prune").catch((err) => {
+            warnings.push(`Failed to prune sticker ${key}: ${String(err)}`);
+          });
+          applied.push(`- sticker "${sticker.name}"`);
+        }
+        delete state.stickers[key];
+        if (state.assetHashes) delete state.assetHashes[`sticker:${key}`];
       }
     }
 

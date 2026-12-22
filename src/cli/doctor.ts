@@ -249,7 +249,7 @@ export async function diagnoseGuild(
   const hasCommunity = guild.features.includes("COMMUNITY");
   const communityChannels = blueprint.categories.flatMap((cat) =>
     cat.channels
-      .filter((ch) => ch.type === "announcement" || ch.type === "forum")
+      .filter((ch) => ch.type === "announcement" || ch.type === "forum" || ch.type === "stage")
       .map((ch) => `#${ch.name} (${ch.type})`),
   );
   const communityFeaturesUsed: string[] = [...communityChannels];
@@ -258,6 +258,8 @@ export async function diagnoseGuild(
     communityFeaturesUsed.push("publicUpdatesChannelKey");
   }
   if (blueprint.server.description) communityFeaturesUsed.push("server.description");
+  if (blueprint.server.welcomeScreen) communityFeaturesUsed.push("server.welcomeScreen");
+  if (blueprint.server.onboarding) communityFeaturesUsed.push("server.onboarding");
 
   if (hasCommunity) {
     checks.push({
@@ -418,7 +420,13 @@ export async function diagnoseGuild(
         if (!guild.emojis.cache.has(id)) stale.push(`emoji:${k}`);
       }
       for (const [k, p] of Object.entries(state.panels)) {
-        if (!guild.channels.cache.has(p.channelId)) stale.push(`panel-channel:${k}`);
+        const ch = guild.channels.cache.get(p.channelId);
+        if (!ch) {
+          stale.push(`panel-channel:${k}`);
+        } else if (ch.isTextBased() && "messages" in ch && typeof ch.messages?.fetch === "function") {
+          const msg = await ch.messages.fetch(p.messageId).catch(() => null);
+          if (!msg) stale.push(`panel-message:${k}`);
+        }
       }
 
       const warnings: string[] = [];

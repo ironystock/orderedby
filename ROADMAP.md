@@ -43,7 +43,7 @@ OrderedBy is built for **agent-led Discord infrastructure and operations** — d
 
 ---
 
-## v0.5 — Richer Discord Primitives & Interactive Workflows *(Planned)*
+## v0.5 — Richer Discord Primitives & Interactive Workflows *(Shipped)*
 - **Channel & Server Features**
   - Stage channels (`type: "stage"`), voice bitrate options, and Boost Level 2 role icons / unicode emojis with graceful fallback.
   - Native Discord Community Onboarding & Welcome Screen declarations (`server.onboarding`, `server.welcomeScreen`).

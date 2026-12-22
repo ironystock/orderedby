@@ -59,6 +59,42 @@ export const brandSpecSchema = z.object({
   projects: z.array(projectSpecSchema).default([]),
 });
 
+export const welcomeScreenChannelSchema = z.object({
+  channelKey: slugSchema,
+  description: z.string().min(1).max(50),
+  emoji: z.string().max(32).optional(),
+});
+
+export const welcomeScreenSchema = z.object({
+  enabled: z.boolean().default(true),
+  description: z.string().max(140).optional(),
+  channels: z.array(welcomeScreenChannelSchema).max(5).default([]),
+});
+
+export const onboardingOptionSchema = z.object({
+  title: z.string().min(1).max(50),
+  description: z.string().max(100).optional(),
+  emoji: z.string().max(32).optional(),
+  channelKeys: z.array(slugSchema).default([]),
+  roleKeys: z.array(slugSchema).default([]),
+});
+
+export const onboardingPromptSchema = z.object({
+  title: z.string().min(1).max(100),
+  singleSelect: z.boolean().default(false),
+  required: z.boolean().default(false),
+  inOnboarding: z.boolean().default(true),
+  type: z.enum(["multiple_choice", "dropdown"]).default("multiple_choice"),
+  options: z.array(onboardingOptionSchema).min(1).max(50),
+});
+
+export const onboardingSchema = z.object({
+  enabled: z.boolean().default(true),
+  mode: z.enum(["default", "advanced"]).default("default"),
+  defaultChannelKeys: z.array(slugSchema).default([]),
+  prompts: z.array(onboardingPromptSchema).default([]),
+});
+
 export const serverSpecSchema = z.object({
   name: z.string().min(2).max(100),
   description: z.string().max(120).optional(),
@@ -76,6 +112,8 @@ export const serverSpecSchema = z.object({
   systemChannelKey: slugSchema.optional(),
   rulesChannelKey: slugSchema.optional(),
   publicUpdatesChannelKey: slugSchema.optional(),
+  welcomeScreen: welcomeScreenSchema.optional(),
+  onboarding: onboardingSchema.optional(),
 });
 
 export const roleSpecSchema = z.object({
@@ -91,6 +129,8 @@ export const roleSpecSchema = z.object({
   selfAssignable: z.boolean().default(false),
   description: z.string().max(100).optional(),
   emoji: z.string().max(32).optional(),
+  iconPath: z.string().min(1).optional(),
+  unicodeEmoji: z.string().max(32).optional(),
   assignOnJoin: z.boolean().default(false),
   assignOnRulesAccept: z.boolean().default(false),
 });
@@ -104,11 +144,12 @@ export const forumTagSchema = z.object({
 export const channelSpecSchema = z.object({
   key: slugSchema,
   name: z.string().min(1).max(100),
-  type: z.enum(["text", "announcement", "forum", "voice"]).default("text"),
+  type: z.enum(["text", "announcement", "forum", "voice", "stage"]).default("text"),
   topic: z.string().max(4096).optional(),
   slowmodeSeconds: z.number().int().min(0).max(21600).default(0),
   nsfw: z.boolean().default(false),
   userLimit: z.number().int().min(0).max(99).optional(),
+  bitrate: z.number().int().min(8000).max(384000).optional(),
   syncWithCategory: z.boolean().optional(),
   permissions: z.array(permissionRuleSchema).optional(),
   forumTags: z.array(forumTagSchema).max(20).optional(),
@@ -157,6 +198,7 @@ export const panelComponentSchema = z.discriminatedUnion("type", [
     type: z.literal("role_buttons"),
     roleKeys: z.array(slugSchema).min(1).max(25),
     style: buttonStyleSchema.default("secondary"),
+    exclusive: z.boolean().default(false),
   }),
   z.object({
     type: z.literal("role_select"),
@@ -164,6 +206,7 @@ export const panelComponentSchema = z.discriminatedUnion("type", [
     roleKeys: z.array(slugSchema).min(1).max(25),
     minValues: z.number().int().min(0).max(25).default(0),
     maxValues: z.number().int().min(1).max(25).optional(),
+    exclusive: z.boolean().default(false),
   }),
   z.object({
     type: z.literal("support_ticket"),
@@ -171,6 +214,28 @@ export const panelComponentSchema = z.discriminatedUnion("type", [
     emoji: z.string().max(32).optional(),
     style: buttonStyleSchema,
     modalTitle: z.string().min(1).max(45).optional(),
+  }),
+  z.object({
+    type: z.literal("application_form"),
+    label: z.string().min(1).max(80),
+    emoji: z.string().max(32).optional(),
+    style: buttonStyleSchema,
+    modalTitle: z.string().min(1).max(45),
+    reviewChannelKey: slugSchema,
+    grantRoleKey: slugSchema.optional(),
+    fields: z
+      .array(
+        z.object({
+          key: slugSchema,
+          label: z.string().min(1).max(45),
+          placeholder: z.string().max(100).optional(),
+          style: z.enum(["short", "paragraph"]).default("short"),
+          required: z.boolean().default(true),
+          maxLength: z.number().int().min(1).max(1500).default(500),
+        }),
+      )
+      .min(1)
+      .max(5),
   }),
   z.object({
     type: z.literal("link_buttons"),
@@ -254,6 +319,14 @@ export const emojiSpecSchema = z.object({
   imagePath: z.string().min(1),
 });
 
+export const stickerSpecSchema = z.object({
+  key: slugSchema,
+  name: z.string().min(2).max(30),
+  tags: z.string().min(1).max(200),
+  description: z.string().max(100).optional(),
+  imagePath: z.string().min(1),
+});
+
 export const botConfigSchema = z.object({
   staffRoleKeys: z.array(slugSchema).default([]),
   adminRoleKeys: z.array(slugSchema).default([]),
@@ -311,6 +384,7 @@ export const botConfigSchema = z.object({
 
 export const guildBlueprintSchema = z.object({
   $schema: z.string().optional(),
+  extends: z.string().min(1).optional(),
   schemaVersion: z.literal("1"),
   id: slugSchema,
   brand: brandSpecSchema,
@@ -320,6 +394,7 @@ export const guildBlueprintSchema = z.object({
   panels: z.array(panelSpecSchema).default([]),
   autoMod: z.array(autoModRuleSchema).default([]),
   emojis: z.array(emojiSpecSchema).default([]),
+  stickers: z.array(stickerSpecSchema).default([]),
   bot: botConfigSchema.default({}),
 });
 
@@ -333,4 +408,5 @@ export type EmbedSpec = z.infer<typeof embedSpecSchema>;
 export type PanelComponentSpec = z.infer<typeof panelComponentSchema>;
 export type AutoModRuleSpec = z.infer<typeof autoModRuleSchema>;
 export type EmojiSpec = z.infer<typeof emojiSpecSchema>;
+export type StickerSpec = z.infer<typeof stickerSpecSchema>;
 export type BotConfig = z.infer<typeof botConfigSchema>;

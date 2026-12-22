@@ -7,6 +7,10 @@
         "$schema": {
           "type": "string"
         },
+        "extends": {
+          "type": "string",
+          "minLength": 1
+        },
         "schemaVersion": {
           "type": "string",
           "const": "1"
@@ -221,6 +225,164 @@
               "minLength": 1,
               "maxLength": 64,
               "pattern": "^[a-z0-9][a-z0-9-_]*$"
+            },
+            "welcomeScreen": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 140
+                },
+                "channels": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "channelKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[a-z0-9][a-z0-9-_]*$"
+                      },
+                      "description": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 50
+                      },
+                      "emoji": {
+                        "type": "string",
+                        "maxLength": 32
+                      }
+                    },
+                    "required": [
+                      "channelKey",
+                      "description"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 5,
+                  "default": []
+                }
+              },
+              "additionalProperties": false
+            },
+            "onboarding": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "advanced"
+                  ],
+                  "default": "default"
+                },
+                "defaultChannelKeys": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[a-z0-9][a-z0-9-_]*$"
+                  },
+                  "default": []
+                },
+                "prompts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "singleSelect": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "required": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "inOnboarding": {
+                        "type": "boolean",
+                        "default": true
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "multiple_choice",
+                          "dropdown"
+                        ],
+                        "default": "multiple_choice"
+                      },
+                      "options": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 50
+                            },
+                            "description": {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            "emoji": {
+                              "type": "string",
+                              "maxLength": 32
+                            },
+                            "channelKeys": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "pattern": "^[a-z0-9][a-z0-9-_]*$"
+                              },
+                              "default": []
+                            },
+                            "roleKeys": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "pattern": "^[a-z0-9][a-z0-9-_]*$"
+                              },
+                              "default": []
+                            }
+                          },
+                          "required": [
+                            "title"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "minItems": 1,
+                        "maxItems": 50
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "options"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "default": []
+                }
+              },
+              "additionalProperties": false
             }
           },
           "required": [
@@ -285,6 +447,14 @@
                 "maxLength": 100
               },
               "emoji": {
+                "type": "string",
+                "maxLength": 32
+              },
+              "iconPath": {
+                "type": "string",
+                "minLength": 1
+              },
+              "unicodeEmoji": {
                 "type": "string",
                 "maxLength": 32
               },
@@ -374,7 +544,8 @@
                         "text",
                         "announcement",
                         "forum",
-                        "voice"
+                        "voice",
+                        "stage"
                       ],
                       "default": "text"
                     },
@@ -396,6 +567,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 99
+                    },
+                    "bitrate": {
+                      "type": "integer",
+                      "minimum": 8000,
+                      "maximum": 384000
                     },
                     "syncWithCategory": {
                       "type": "boolean"
@@ -660,6 +836,10 @@
                             "danger"
                           ],
                           "default": "secondary"
+                        },
+                        "exclusive": {
+                          "type": "boolean",
+                          "default": false
                         }
                       },
                       "required": [
@@ -701,6 +881,10 @@
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 25
+                        },
+                        "exclusive": {
+                          "type": "boolean",
+                          "default": false
                         }
                       },
                       "required": [
@@ -745,6 +929,107 @@
                       "required": [
                         "type",
                         "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "application_form"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "emoji": {
+                          "type": "string",
+                          "maxLength": 32
+                        },
+                        "style": {
+                          "type": "string",
+                          "enum": [
+                            "primary",
+                            "secondary",
+                            "success",
+                            "danger"
+                          ],
+                          "default": "primary"
+                        },
+                        "modalTitle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 45
+                        },
+                        "reviewChannelKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "pattern": "^[a-z0-9][a-z0-9-_]*$"
+                        },
+                        "grantRoleKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "pattern": "^[a-z0-9][a-z0-9-_]*$"
+                        },
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "pattern": "^[a-z0-9][a-z0-9-_]*$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 45
+                              },
+                              "placeholder": {
+                                "type": "string",
+                                "maxLength": 100
+                              },
+                              "style": {
+                                "type": "string",
+                                "enum": [
+                                  "short",
+                                  "paragraph"
+                                ],
+                                "default": "short"
+                              },
+                              "required": {
+                                "type": "boolean",
+                                "default": true
+                              },
+                              "maxLength": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1500,
+                                "default": 500
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1,
+                          "maxItems": 5
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "label",
+                        "modalTitle",
+                        "reviewChannelKey",
+                        "fields"
                       ],
                       "additionalProperties": false
                     },
@@ -1061,6 +1346,46 @@
             "required": [
               "key",
               "name",
+              "imagePath"
+            ],
+            "additionalProperties": false
+          },
+          "default": []
+        },
+        "stickers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[a-z0-9][a-z0-9-_]*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 30
+              },
+              "tags": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "imagePath": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "key",
+              "name",
+              "tags",
               "imagePath"
             ],
             "additionalProperties": false
