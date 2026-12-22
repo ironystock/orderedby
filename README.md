@@ -87,6 +87,24 @@ npm run bot -- --sync-commands
 | **`/mod`** | `timeout`, `kick`, `ban`, `purge`, `slowmode` — all automatically logged to `#mod-log`. |
 | **`/server`** | Admin-only `status`, `plan`, and `sync` right inside Discord. |
 
+## Deploying the Bot (Fly.io)
+
+Because the bot maintains a persistent Discord Gateway WebSocket, deploy it as a **single** always-on worker machine (`--ha=false` prevents duplicate gateway listeners) with a small persistent volume for `state.json`:
+
+```bash
+# 1. Create app + volume
+flyctl apps create <app-name>
+flyctl volumes create guildforge_state --region sjc --size 1 --app <app-name>
+
+# 2. Set Discord secrets
+flyctl secrets set DISCORD_TOKEN=... DISCORD_CLIENT_ID=... DISCORD_GUILD_ID=... --app <app-name>
+
+# 3. Deploy a single worker instance
+flyctl deploy --ha=false
+```
+
+See [Dockerfile](./Dockerfile) and [fly.toml](./fly.toml) for the production worker configuration (`GUILD_STATE_FILE=/data/state.json`).
+
 ## Development
 
 ```bash
@@ -95,8 +113,8 @@ npm test
 npm run build
 ```
 
-## Spinning Out into a Generic Project
+## Public Spin-Out Prep
 
-This folder is intentionally outside any existing git repository and has zero coupling to `rectangl-games`:
-- Move or remove `configs/rectangl-games/` when publishing publicly (keeping `configs/example/`).
-- Initialize git (`git init`) and publish as a standalone CLI/bot package (`bin.guildforge` is already configured in `package.json`).
+The generic engine (`src/`) has zero coupling to any studio or server:
+- Before making this repo public, relocate `configs/rectangl-games/` and the Rectangl-specific `fly.toml` into a separate private config/deploy repo (keeping `configs/example/` and a generic `fly.example.toml`).
+- `bin.guildforge` is already configured in `package.json` for publishing as a standalone CLI/bot package.

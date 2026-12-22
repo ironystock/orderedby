@@ -1,0 +1,19 @@
+app = "guildforge-rectangl"
+primary_region = "sjc"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  GUILD_BLUEPRINT = "configs/rectangl-games/blueprint.json"
+  GUILD_STATE_FILE = "/data/state.json"
+
+[[mounts]]
+  source = "guildforge_state"
+  destination = "/data"
+  initial_size = "1gb"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

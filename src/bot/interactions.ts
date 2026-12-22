@@ -146,9 +146,16 @@ export async function handleButtonInteraction(
     return;
   }
 
-  // 4. Close support thread
-  if (id === CUSTOM_ID_PREFIX.SUPPORT_CLOSE) {
-    const ch = interaction.channel;
+  // 4. Close support thread (supports both legacy "gf:support:close" and "gf:support:close:<userId>")
+  if (
+    id === CUSTOM_ID_PREFIX.SUPPORT_CLOSE ||
+    id.startsWith(`${CUSTOM_ID_PREFIX.SUPPORT_CLOSE}:`)
+  ) {
+    const ch =
+      interaction.channel ??
+      (interaction.channelId
+        ? await interaction.client.channels.fetch(interaction.channelId).catch(() => null)
+        : null);
     if (!ch || !ch.isThread()) {
       await interaction.reply({
         content: "This button only works inside a support thread.",
@@ -157,7 +164,17 @@ export async function handleButtonInteraction(
       return;
     }
     const thread = ch as ThreadChannel;
-    const isOwner = thread.ownerId === interaction.user.id || thread.name.includes(interaction.user.username);
+    const openerId = id.startsWith(`${CUSTOM_ID_PREFIX.SUPPORT_CLOSE}:`)
+      ? id.slice(CUSTOM_ID_PREFIX.SUPPORT_CLOSE.length + 1)
+      : undefined;
+    const normalizedUser = interaction.user.username
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-");
+    const isOwner =
+      (openerId !== undefined && openerId === interaction.user.id) ||
+      thread.ownerId === interaction.user.id ||
+      thread.name.includes(interaction.user.username.toLowerCase()) ||
+      (normalizedUser.length > 0 && thread.name.includes(normalizedUser));
     if (!isOwner && !isStaff(member, ctx)) {
       await interaction.reply({
         content: "Only staff or the thread opener can close this support thread.",
@@ -185,7 +202,10 @@ export async function handleButtonInteraction(
 
     await thread.setLocked(true, `Closed by ${interaction.user.tag}`).catch(() => null);
     await thread.setArchived(true, `Closed by ${interaction.user.tag}`).catch(() => null);
+    return;
   }
+
+  console.warn(`[interaction] Unhandled button customId: ${id}`);
 }
 
 export async function handleSelectMenuInteraction(
@@ -249,6 +269,8 @@ export async function handleModalSubmitInteraction(
   if (!interaction.guild) return;
   if (!interaction.customId.startsWith(SUPPORT_MODAL_PREFIX)) return;
 
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
   const supportCfg = ctx.blueprint.bot.support;
   const subject = interaction.fields.getTextInputValue("subject").trim();
   const details = interaction.fields.getTextInputValue("details").trim();
@@ -258,9 +280,8 @@ export async function handleModalSubmitInteraction(
     : interaction.channel;
 
   if (!targetChannel || targetChannel.type !== ChannelType.GuildText) {
-    await interaction.reply({
+    await interaction.editReply({
       content: "Support channel is not configured as a text channel.",
-      flags: MessageFlags.Ephemeral,
     });
     return;
   }
@@ -316,7 +337,7 @@ export async function handleModalSubmitInteraction(
 
   const closeRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
-      .setCustomId(CUSTOM_ID_PREFIX.SUPPORT_CLOSE)
+      .setCustomId(`${CUSTOM_ID_PREFIX.SUPPORT_CLOSE}:${interaction.user.id}`)
       .setLabel("Close Support Thread")
       .setStyle(ButtonStyle.Secondary)
       .setEmoji("🔒"),
@@ -342,8 +363,7 @@ export async function handleModalSubmitInteraction(
       .setTimestamp(),
   );
 
-  await interaction.reply({
+  await interaction.editReply({
     content: `Opened your support thread: <#${thread.id}>`,
-    flags: MessageFlags.Ephemeral,
   });
 }

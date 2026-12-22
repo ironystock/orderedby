@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import {
+  type AutoModerationRule,
   AutoModerationRuleEventType,
   type CategoryChannel,
   ChannelType,
@@ -144,7 +145,8 @@ function getRoleChanges(existing: Role, spec: GuildBlueprint["roles"][number]): 
   const changes: string[] = [];
   if (existing.name !== spec.name) changes.push(`name: "${existing.name}" -> "${spec.name}"`);
   const targetColor = hexToInt(spec.color);
-  if (existing.color !== targetColor) {
+  const currentColor = existing.colors?.primaryColor ?? existing.color;
+  if (currentColor !== targetColor) {
     changes.push(`color: ${existing.hexColor} -> ${spec.color}`);
   }
   if (existing.hoist !== spec.hoist) changes.push(`hoist: ${existing.hoist} -> ${spec.hoist}`);
@@ -155,6 +157,167 @@ function getRoleChanges(existing: Role, spec: GuildBlueprint["roles"][number]): 
   if (existing.permissions.bitfield !== desiredBits) {
     changes.push(`permissions updated`);
   }
+  return changes;
+}
+
+function sameSortedStrings(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort();
+  const sb = [...b].sort();
+  return sa.every((v, i) => v === sb[i]);
+}
+
+function sameSortedNumbers(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort((x, y) => x - y);
+  const sb = [...b].sort((x, y) => x - y);
+  return sa.every((v, i) => v === sb[i]);
+}
+
+function getServerProfileChanges(
+  guild: Guild,
+  blueprint: GuildBlueprint,
+  hasCommunity: boolean,
+  channelIds: Record<string, string>,
+): string[] {
+  const changes: string[] = [];
+  if (guild.name !== blueprint.server.name) {
+    changes.push(`name: "${guild.name}" -> "${blueprint.server.name}"`);
+  }
+  if (
+    blueprint.server.description !== undefined &&
+    hasCommunity &&
+    (guild.description ?? "") !== blueprint.server.description
+  ) {
+    changes.push("description updated");
+  }
+  if (guild.verificationLevel !== toVerificationLevel(blueprint.server.verificationLevel)) {
+    changes.push(`verificationLevel -> ${blueprint.server.verificationLevel}`);
+  }
+  if (
+    guild.defaultMessageNotifications !==
+    toMessageNotifications(blueprint.server.defaultMessageNotifications)
+  ) {
+    changes.push(
+      `defaultMessageNotifications -> ${blueprint.server.defaultMessageNotifications}`,
+    );
+  }
+  if (
+    guild.explicitContentFilter !==
+    toExplicitContentFilter(blueprint.server.explicitContentFilter)
+  ) {
+    changes.push(`explicitContentFilter -> ${blueprint.server.explicitContentFilter}`);
+  }
+  if (blueprint.server.systemChannelKey) {
+    const desiredId = channelIds[blueprint.server.systemChannelKey];
+    if (desiredId && guild.systemChannelId !== desiredId) {
+      changes.push(`systemChannel -> #${blueprint.server.systemChannelKey}`);
+    }
+  }
+  if (hasCommunity && blueprint.server.rulesChannelKey) {
+    const desiredId = channelIds[blueprint.server.rulesChannelKey];
+    if (desiredId && guild.rulesChannelId !== desiredId) {
+      changes.push(`rulesChannel -> #${blueprint.server.rulesChannelKey}`);
+    }
+  }
+  if (hasCommunity && blueprint.server.publicUpdatesChannelKey) {
+    const desiredId = channelIds[blueprint.server.publicUpdatesChannelKey];
+    if (desiredId && guild.publicUpdatesChannelId !== desiredId) {
+      changes.push(`publicUpdatesChannel -> #${blueprint.server.publicUpdatesChannelKey}`);
+    }
+  }
+  if (blueprint.server.iconPath && !guild.icon) {
+    changes.push(`icon from ${blueprint.server.iconPath}`);
+  }
+  if (blueprint.server.bannerPath && guild.features.includes("BANNER") && !guild.banner) {
+    changes.push(`banner from ${blueprint.server.bannerPath}`);
+  }
+  return changes;
+}
+
+function getAutoModChanges(
+  existing: AutoModerationRule,
+  rule: AutoModRuleSpec,
+  roleIds: Record<string, string>,
+  channelIds: Record<string, string>,
+): string[] {
+  const changes: string[] = [];
+  if (existing.name !== rule.name) changes.push(`name -> "${rule.name}"`);
+  if (existing.enabled !== rule.enabled) changes.push(`enabled -> ${rule.enabled}`);
+
+  const desiredExemptRoles = rule.exemptRoleKeys
+    .map((k) => roleIds[k])
+    .filter((id): id is string => Boolean(id));
+  const currentExemptRoles = [...existing.exemptRoles.keys()];
+  if (!sameSortedStrings(currentExemptRoles, desiredExemptRoles)) {
+    changes.push("exempt roles updated");
+  }
+
+  const desiredExemptChannels = rule.exemptChannelKeys
+    .map((k) => channelIds[k])
+    .filter((id): id is string => Boolean(id));
+  const currentExemptChannels = [...existing.exemptChannels.keys()];
+  if (!sameSortedStrings(currentExemptChannels, desiredExemptChannels)) {
+    changes.push("exempt channels updated");
+  }
+
+  const meta = existing.triggerMetadata;
+  if (rule.trigger.type === "mention_spam") {
+    if ((meta.mentionTotalLimit ?? null) !== rule.trigger.limit) {
+      changes.push(`mention limit -> ${rule.trigger.limit}`);
+    }
+  } else if (rule.trigger.type === "keyword_preset") {
+    const desiredPresets = rule.trigger.presets.map(toAutoModPresetType);
+    if (
+      !sameSortedNumbers(meta.presets ?? [], desiredPresets) ||
+      !sameSortedStrings(meta.allowList ?? [], rule.trigger.allowList)
+    ) {
+      changes.push("keyword presets updated");
+    }
+  } else if (rule.trigger.type === "keyword") {
+    if (
+      !sameSortedStrings(meta.keywordFilter ?? [], rule.trigger.keywords) ||
+      !sameSortedStrings(meta.regexPatterns ?? [], rule.trigger.regexPatterns) ||
+      !sameSortedStrings(meta.allowList ?? [], rule.trigger.allowList)
+    ) {
+      changes.push("keyword filters updated");
+    }
+  }
+
+  const normalizeAction = (
+    type: number,
+    channelId: string | null | undefined,
+    customMessage: string | null | undefined,
+    durationSeconds: number | null | undefined,
+  ) =>
+    JSON.stringify({
+      type,
+      channelId: channelId ?? null,
+      customMessage: customMessage ?? null,
+      durationSeconds: durationSeconds ?? null,
+    });
+
+  const currentActions = existing.actions.map((a) =>
+    normalizeAction(
+      a.type,
+      a.metadata?.channelId,
+      a.metadata?.customMessage,
+      a.metadata?.durationSeconds,
+    ),
+  );
+  const desiredActions = rule.actions.map((a) => {
+    if (a.type === "block_message") {
+      return normalizeAction(toAutoModActionType(a), null, a.customMessage ?? null, null);
+    }
+    if (a.type === "alert") {
+      return normalizeAction(toAutoModActionType(a), channelIds[a.channelKey] ?? null, null, null);
+    }
+    return normalizeAction(toAutoModActionType(a), null, null, a.durationSeconds);
+  });
+  if (!sameSortedStrings(currentActions, desiredActions)) {
+    changes.push("actions updated");
+  }
+
   return changes;
 }
 
@@ -340,50 +503,23 @@ export async function planGuild(
 
   // 3. Server profile
   if (options.syncServerProfile !== false) {
-    const serverChanges: string[] = [];
-    if (guild.name !== blueprint.server.name) {
-      serverChanges.push(`name: "${guild.name}" -> "${blueprint.server.name}"`);
+    if (blueprint.server.bannerPath && !guild.features.includes("BANNER")) {
+      items.push({
+        resource: "server",
+        key: "banner",
+        name: "Server Banner",
+        action: "warn",
+        changes: [
+          "Server does not have the BANNER feature (Boost Level 2); banner upload will be skipped.",
+        ],
+      });
     }
-    if (
-      blueprint.server.description !== undefined &&
-      hasCommunity &&
-      (guild.description ?? "") !== blueprint.server.description
-    ) {
-      serverChanges.push("description updated");
-    }
-    if (guild.verificationLevel !== toVerificationLevel(blueprint.server.verificationLevel)) {
-      serverChanges.push(`verificationLevel -> ${blueprint.server.verificationLevel}`);
-    }
-    if (
-      guild.defaultMessageNotifications !==
-      toMessageNotifications(blueprint.server.defaultMessageNotifications)
-    ) {
-      serverChanges.push(
-        `defaultMessageNotifications -> ${blueprint.server.defaultMessageNotifications}`,
-      );
-    }
-    if (
-      guild.explicitContentFilter !==
-      toExplicitContentFilter(blueprint.server.explicitContentFilter)
-    ) {
-      serverChanges.push(`explicitContentFilter -> ${blueprint.server.explicitContentFilter}`);
-    }
-    if (blueprint.server.iconPath && !guild.icon) {
-      serverChanges.push(`icon from ${blueprint.server.iconPath}`);
-    }
-    if (blueprint.server.bannerPath) {
-      if (!guild.features.includes("BANNER")) {
-        items.push({
-          resource: "server",
-          key: "banner",
-          name: "Server Banner",
-          action: "warn",
-          changes: ["Server does not have the BANNER feature (Boost Level 2); banner upload will be skipped."],
-        });
-      } else if (!guild.banner) {
-        serverChanges.push(`banner from ${blueprint.server.bannerPath}`);
-      }
-    }
+    const serverChanges = getServerProfileChanges(
+      guild,
+      blueprint,
+      hasCommunity,
+      effectiveChannelIds,
+    );
     items.push({
       resource: "server",
       key: "profile",
@@ -428,9 +564,12 @@ export async function planGuild(
           changes: [`trigger=${rule.trigger.type}`],
         });
       } else {
-        const changes: string[] = [];
-        if (existing.name !== rule.name) changes.push(`name -> "${rule.name}"`);
-        if (existing.enabled !== rule.enabled) changes.push(`enabled -> ${rule.enabled}`);
+        const changes = getAutoModChanges(
+          existing,
+          rule,
+          effectiveRoleIds,
+          effectiveChannelIds,
+        );
         items.push({
           resource: "automod",
           key: rule.key,
@@ -609,17 +748,20 @@ async function syncAutoModRule(
       state.autoMod[rule.key] = created.id;
       applied.push(`+ automod "${rule.name}"`);
     } else {
-      await existing.edit({
-        name: rule.name,
-        triggerMetadata,
-        actions: actions as never,
-        enabled: rule.enabled,
-        exemptRoles,
-        exemptChannels,
-        reason: "GuildForge reconcile",
-      });
       state.autoMod[rule.key] = existing.id;
-      applied.push(`~ automod "${rule.name}"`);
+      const changes = getAutoModChanges(existing, rule, state.roles, state.channels);
+      if (changes.length > 0) {
+        await existing.edit({
+          name: rule.name,
+          triggerMetadata,
+          actions: actions as never,
+          enabled: rule.enabled,
+          exemptRoles,
+          exemptChannels,
+          reason: "GuildForge reconcile",
+        });
+        applied.push(`~ automod "${rule.name}" (${changes.join(", ")})`);
+      }
     }
   } catch (err) {
     warnings.push(
@@ -645,6 +787,7 @@ export async function applyGuild(
   const botHighestPosition = botMember.roles.highest.position;
 
   // 1. Roles (create / update)
+  let createdAnyRole = false;
   const managedRoles: Array<{ spec: GuildBlueprint["roles"][number]; role: Role }> = [];
   for (const roleSpec of blueprint.roles) {
     const existing = findExistingRole(guild, roleSpec.key, roleSpec.name, state);
@@ -654,12 +797,13 @@ export async function applyGuild(
     if (!existing) {
       const created = await guild.roles.create({
         name: roleSpec.name,
-        color: desiredColor,
+        colors: { primaryColor: desiredColor },
         hoist: roleSpec.hoist,
         mentionable: roleSpec.mentionable,
         permissions: desiredPerms,
         reason: "GuildForge reconcile",
       });
+      createdAnyRole = true;
       state.roles[roleSpec.key] = created.id;
       managedRoles.push({ spec: roleSpec, role: created });
       applied.push(`+ role "${roleSpec.name}" (${created.id})`);
@@ -667,14 +811,14 @@ export async function applyGuild(
       state.roles[roleSpec.key] = existing.id;
       const changes = getRoleChanges(existing, roleSpec);
       if (changes.length > 0) {
-        if (existing.position >= botHighestPosition) {
+        if (!existing.editable || existing.position >= botHighestPosition) {
           warnings.push(
             `Role "${existing.name}" is at or above the bot's highest role; move the bot role higher in Discord to manage it.`,
           );
         } else {
           await existing.edit({
             name: roleSpec.name,
-            color: desiredColor,
+            colors: { primaryColor: desiredColor },
             hoist: roleSpec.hoist,
             mentionable: roleSpec.mentionable,
             permissions: desiredPerms,
@@ -687,13 +831,28 @@ export async function applyGuild(
     }
   }
 
-  // Reorder editable roles to match blueprint top-to-bottom order
-  const editableRoles = managedRoles.filter((m) => m.role.position < botHighestPosition);
-  if (editableRoles.length > 1) {
-    const startPos = Math.max(1, botHighestPosition - 1);
-    const positionUpdates = editableRoles.map((m, idx) => ({
+  // Reorder editable roles to match blueprint top-to-bottom order (only if out of order)
+  if (createdAnyRole && managedRoles.length > 1) {
+    await guild.roles.fetch();
+  }
+  const refreshedRoles = managedRoles
+    .map((m) => ({ spec: m.spec, role: guild.roles.cache.get(m.role.id) ?? m.role }))
+    .filter((m) => m.role.editable && m.role.position < botMember.roles.highest.position);
+
+  const alreadyOrdered = refreshedRoles.every(
+    (m, idx) => idx === 0 || refreshedRoles[idx - 1]!.role.position > m.role.position,
+  );
+  if (refreshedRoles.length > 1 && !alreadyOrdered) {
+    const existingSlots = refreshedRoles
+      .map((m) => m.role.position)
+      .sort((a, b) => b - a);
+    const hasUniqueSlots = new Set(existingSlots).size === existingSlots.length;
+    const maxPos = Math.max(1, botMember.roles.highest.position - 1);
+    const positionUpdates = refreshedRoles.map((m, idx) => ({
       role: m.role.id,
-      position: Math.max(1, startPos - idx),
+      position: hasUniqueSlots
+        ? Math.max(1, existingSlots[idx]!)
+        : Math.max(1, maxPos - idx),
     }));
     try {
       await guild.roles.setPositions(positionUpdates);
@@ -845,53 +1004,62 @@ export async function applyGuild(
 
   // 3. Server Profile
   if (options.syncServerProfile !== false) {
-    try {
-      const editData: Parameters<Guild["edit"]>[0] = {
-        name: blueprint.server.name,
-        verificationLevel: toVerificationLevel(blueprint.server.verificationLevel),
-        defaultMessageNotifications: toMessageNotifications(
-          blueprint.server.defaultMessageNotifications,
-        ),
-        explicitContentFilter: toExplicitContentFilter(
-          blueprint.server.explicitContentFilter,
-        ),
-        reason: "GuildForge reconcile",
-      };
+    const serverChanges = getServerProfileChanges(guild, blueprint, hasCommunity, state.channels);
+    if (serverChanges.length > 0) {
+      try {
+        const editData: Parameters<Guild["edit"]>[0] = {
+          name: blueprint.server.name,
+          verificationLevel: toVerificationLevel(blueprint.server.verificationLevel),
+          defaultMessageNotifications: toMessageNotifications(
+            blueprint.server.defaultMessageNotifications,
+          ),
+          explicitContentFilter: toExplicitContentFilter(
+            blueprint.server.explicitContentFilter,
+          ),
+          reason: "GuildForge reconcile",
+        };
 
-      if (blueprint.server.systemChannelKey && state.channels[blueprint.server.systemChannelKey]) {
-        editData.systemChannel = state.channels[blueprint.server.systemChannelKey];
-      }
-      if (hasCommunity) {
-        if (blueprint.server.description !== undefined) {
-          editData.description = blueprint.server.description;
-        }
-        if (blueprint.server.rulesChannelKey && state.channels[blueprint.server.rulesChannelKey]) {
-          editData.rulesChannel = state.channels[blueprint.server.rulesChannelKey];
-        }
         if (
-          blueprint.server.publicUpdatesChannelKey &&
-          state.channels[blueprint.server.publicUpdatesChannelKey]
+          blueprint.server.systemChannelKey &&
+          state.channels[blueprint.server.systemChannelKey]
         ) {
-          editData.publicUpdatesChannel =
-            state.channels[blueprint.server.publicUpdatesChannelKey];
+          editData.systemChannel = state.channels[blueprint.server.systemChannelKey];
         }
-      }
-      if (blueprint.server.iconPath && !guild.icon) {
-        editData.icon = readFileSync(
-          resolveBlueprintAsset(options.baseDir, blueprint.server.iconPath),
+        if (hasCommunity) {
+          if (blueprint.server.description !== undefined) {
+            editData.description = blueprint.server.description;
+          }
+          if (
+            blueprint.server.rulesChannelKey &&
+            state.channels[blueprint.server.rulesChannelKey]
+          ) {
+            editData.rulesChannel = state.channels[blueprint.server.rulesChannelKey];
+          }
+          if (
+            blueprint.server.publicUpdatesChannelKey &&
+            state.channels[blueprint.server.publicUpdatesChannelKey]
+          ) {
+            editData.publicUpdatesChannel =
+              state.channels[blueprint.server.publicUpdatesChannelKey];
+          }
+        }
+        if (blueprint.server.iconPath && !guild.icon) {
+          editData.icon = readFileSync(
+            resolveBlueprintAsset(options.baseDir, blueprint.server.iconPath),
+          );
+        }
+        if (blueprint.server.bannerPath && guild.features.includes("BANNER") && !guild.banner) {
+          editData.banner = readFileSync(
+            resolveBlueprintAsset(options.baseDir, blueprint.server.bannerPath),
+          );
+        }
+        await guild.edit(editData);
+        applied.push(`~ server profile "${blueprint.server.name}" (${serverChanges.join(", ")})`);
+      } catch (err) {
+        warnings.push(
+          `Server profile update partially skipped: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
-      if (blueprint.server.bannerPath && guild.features.includes("BANNER") && !guild.banner) {
-        editData.banner = readFileSync(
-          resolveBlueprintAsset(options.baseDir, blueprint.server.bannerPath),
-        );
-      }
-      await guild.edit(editData);
-      applied.push(`~ server profile "${blueprint.server.name}"`);
-    } catch (err) {
-      warnings.push(
-        `Server profile update partially skipped: ${err instanceof Error ? err.message : String(err)}`,
-      );
     }
   }
 
