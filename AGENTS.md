@@ -8,16 +8,19 @@ If you are a coding agent asked to set up, customize, reconcile, or deploy a Dis
 
 ## 1. Key Concepts & Files
 
-- **Blueprint (`blueprint.json`)**: Declarative JSON spec for roles, categories, channels (text, announcement, forum, voice), permission overwrites, server profile, AutoMod rules, custom emojis, managed panels, and bot behavior.
+- **Blueprint (`blueprint.json`)**: Declarative JSON spec for roles (including Boost Level 2 icons/emojis), categories, channels (text, announcement, forum, voice, stage), permission overwrites, server profile, Community Welcome Screen & Onboarding, AutoMod rules, custom emojis & stickers, interactive panels (rules, role pickers, exclusive groups, support threads, application forms), and bot behavior — with optional `extends` inheritance from a shared base blueprint.
 - **JSON Schema (`blueprint.schema.json`)**: Auto-generated from `src/schema/blueprint.ts` (`npm run schema`). Reference `"$schema": "<relative-path>/blueprint.schema.json"` and inspect it for exact field names, enums, and Discord length limits.
-- **Starter templates**:
+- **Starter templates (`minimal`, `studio`, `oss`, `saas`, `creator`)**:
   - `configs/example/blueprint.json` — minimal starter (4 roles, 3 categories, rules + role panels).
-  - `configs/studio-example/blueprint.json` — full-featured template (announcements, forums with tags, gated playtest category, support ticket threads, voice, AutoMod, custom `/games` catalog command).
+  - `configs/studio-example/blueprint.json` — full-featured studio template (announcements, forums, gated playtesting, support threads, AutoMod, `/games`).
+  - `configs/oss-example/blueprint.json` — open-source project template (help & RFC forums, triage roles, maintainer office hours stage).
+  - `configs/saas-example/blueprint.json` — SaaS product template (changelog, support desk, beta application intake form, office hours stage).
+  - `configs/creator-example/blueprint.json` — creator community template (exclusive color roles, stream alerts, stage).
 - **Modular Skills (`skills/`)**: Portable `SKILL.md` skills (`orderedby-build`, `orderedby-manage`, `orderedby-deploy`) for Claude Code, Codex, Antigravity, Cursor, and other agent harnesses.
-- **Deploy templates (`deploy/`)**: Ready-to-use single-worker configs for Fly.io, Docker Compose, Railway, Render, and Linux `systemd`.
+- **Deploy & GitOps templates (`deploy/`)**: Single-worker configs for Fly.io, Docker Compose, Railway, Render, Linux `systemd`, plus GitHub Actions PR plan & drift-check workflows (`deploy/github/`).
 - **Local MCP server (`orderedby mcp`)**: Stdio JSON-RPC 2.0 MCP server exposing `blueprint_validate`, `guild_doctor`, `guild_plan`, `guild_inspect`, `guild_export`, `fleet_validate`, `fleet_plan`, plus explicit mutating tools `guild_apply` and `commands_register` (supports `--read-only`).
-- **Multi-guild fleet manifest (`orderedby.fleet.json` / `configs/fleet.example.json`)**: Run `fleet validate|doctor|plan` across multiple project `discord/` folders from one command.
-- **State file (`state/<guildId>.json` or `ORDEREDBY_STATE_FILE`)**: Atomic map from symbolic blueprint keys to live Discord snowflake IDs and SHA-256 panel hashes. Never commit `state/*.json` or `.env`.
+- **Multi-guild fleet manifest (`orderedby.fleet.json` / `configs/fleet.example.json`)**: Run `fleet validate|doctor|plan` or single-process `bot --fleet` across multiple project `discord/` folders from one command.
+- **State storage (`state/<guildId>.json`, `ORDEREDBY_STATE_FILE`, or `ORDEREDBY_STATE_URI`)**: Atomic local JSON or S3/R2/Tigris remote state (`s3://bucket/key` with ETag locking) mapping symbolic keys to live Discord snowflakes and SHA-256 panel/asset hashes. Never commit `state/*.json` or `.env`.
 
 ---
 
@@ -28,10 +31,10 @@ If you are a coding agent asked to set up, customize, reconcile, or deploy a Dis
    ```bash
    npx orderedby init ./discord --template studio --target fly --name "<Project Name>"
    ```
-   *(Supported targets: `fly`, `compose`, `railway`, `render`, `systemd`, `none`. Inside a local clone of OrderedBy, use `npm run init -- ...`.)*
-2. Adapt `brand`, `server`, `roles`, `categories`, `panels`, `autoMod`, `emojis`, and `bot` to the user's project/community.
+   *(Supported templates: `minimal`, `studio`, `oss`, `saas`, `creator`. Supported targets: `fly`, `compose`, `railway`, `render`, `systemd`, `none`. Inside a local clone of OrderedBy, use `npm run init -- ...`.)*
+2. Adapt `brand`, `server`, `roles`, `categories`, `panels`, `autoMod`, `emojis`, `stickers`, and `bot` to the user's project/community (or use `extends` to inherit from a shared base blueprint).
    - Use template tokens in copy: `{{#channelKey}}`, `{{@roleKey}}`, `{{brand.name}}`, `{{brand.tagline}}`, `{{brand.website}}`, `{{brand.contactEmail}}`, `{{server.name}}`.
-   - Asset paths (`server.iconPath`, `server.bannerPath`, `emojis[].imagePath`) resolve relative to the directory containing `blueprint.json`.
+   - Asset paths (`server.iconPath`, `server.bannerPath`, `roles[].iconPath`, `emojis[].imagePath`, `stickers[].imagePath`) resolve relative to the directory containing `blueprint.json`.
 3. Validate offline (use `--json` for structured output):
    ```bash
    npm run validate -- <path/to/blueprint.json> --json

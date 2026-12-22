@@ -13,7 +13,8 @@ Use this skill when deploying an OrderedBy management bot to production or updat
 2. **No inbound HTTP port** — The bot connects outbound over Discord Gateway WebSocket only (~60 MB RAM).
 3. **Persistent state path** — Mount a volume or persistent directory and set `ORDEREDBY_STATE_FILE` (e.g., `/data/state.json` or `/var/lib/orderedby/state.json`).
 4. **Runtime secrets only** — Inject `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, and `DISCORD_GUILD_ID` via platform secrets or a `chmod 600` env file; never bake them into Docker images or commit them to git.
-5. **Seed `state.json` after local `apply`** — Copy your local `state/<guildId>.json` into the remote persistent state path so `/server plan` and `/server sync` recognize existing managed panel message IDs and never post duplicates.
+5. **Seed `state.json` after local `apply` (or use `ORDEREDBY_STATE_URI`)** — Either copy your local `state/<guildId>.json` into the remote persistent state path, or configure `ORDEREDBY_STATE_URI=s3://<bucket>/orderedby/<guildId>.json` (AWS S3 / Cloudflare R2 / Fly Tigris) so local CLI, CI, and deployed workers share ETag-locked state automatically.
+6. **Multi-guild single-worker mode** — When running multiple small community servers under one bot application, you can run `orderedby bot --fleet /config/orderedby.fleet.json --sync-commands` on a single 256 MB worker instead of one VM per server.
 
 ## Base Image Pattern
 

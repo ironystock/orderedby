@@ -17,7 +17,7 @@ Before writing any Discord config, inspect the current repository (`README.md`, 
 
 ## 2. Scaffold the `discord/` Folder
 
-Initialize a self-contained `discord/` folder (choose `--template minimal` or `--template studio`, and `--target fly|compose|railway|render|systemd|none`):
+Initialize a self-contained `discord/` folder (choose `--template minimal|studio|oss|saas|creator`, and `--target fly|compose|railway|render|systemd|none`):
 
 ```bash
 npx orderedby init ./discord --template studio --target fly --name "<Project Name>"

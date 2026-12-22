@@ -395,7 +395,7 @@ export const guildBlueprintSchema = z.object({
   autoMod: z.array(autoModRuleSchema).default([]),
   emojis: z.array(emojiSpecSchema).default([]),
   stickers: z.array(stickerSpecSchema).default([]),
-  bot: botConfigSchema.default({}),
+  bot: botConfigSchema.prefault({}),
 });
 
 export type GuildBlueprint = z.infer<typeof guildBlueprintSchema>;

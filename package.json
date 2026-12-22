@@ -1,6 +1,6 @@
 {
   "name": "orderedby",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Declarative Discord server scaffolder, reconciler, and management bot built for agent-led workflows.",
   "license": "MIT",
   "type": "module",
@@ -33,6 +33,7 @@
     "deploy",
     "skills",
     "AGENTS.md",
+    "CHANGELOG.md",
     "README.md",
     "LICENSE"
   ],
@@ -66,12 +67,11 @@
   "dependencies": {
     "discord.js": "^14.19.3",
     "dotenv": "^16.4.7",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
     "tsx": "^4.19.3",
-    "typescript": "^5.8.3",
-    "zod-to-json-schema": "^3.25.2"
+    "typescript": "^5.8.3"
   }
 }

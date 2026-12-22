@@ -16,6 +16,7 @@ All templates enforce the same four single-worker invariants required for a heal
 | **Railway** | [`railway/`](./railway) | Zero-ops Git-connected PaaS | `numReplicas = 1` in `railway.toml` | Railway Volume mounted at `/data` |
 | **Render** | [`render/`](./render) | Blueprint-driven PaaS background workers | `type: worker` (1 instance) | Render Disk mounted at `/data` |
 | **Linux `systemd`** | [`systemd/`](./systemd) | Bare-metal Linux / Debian / Ubuntu VPS without Docker | Single systemd unit | `/var/lib/orderedby/state.json` (`StateDirectory=orderedby`) |
+| **GitHub Actions (GitOps)** | [`github/`](./github) | Automated PR plan comments & daily drift checks (`--exit-code`) | CI job only | Local or `ORDEREDBY_STATE_URI=s3://...` |
 
 ## Quick Scaffold
 
@@ -29,6 +30,9 @@ npx orderedby init ./discord --target render --name "My Project"
 npx orderedby init ./discord --target systemd --name "My Project"
 ```
 
-## Seeding `state.json` After Initial `apply`
+## Seeding `state.json` (or Using Shared S3/R2 Remote State)
 
-If you ran `orderedby apply` locally before deploying the worker, copy your local `state/<guildId>.json` to the remote `ORDEREDBY_STATE_FILE` path (for example `/data/state.json`) and restart the worker so `/server plan` and `/server sync` track the existing managed panels instead of posting duplicates.
+If you ran `orderedby apply` locally before deploying the worker, you have two options:
+
+1. **Local volume seeding**: copy your local `state/<guildId>.json` to the remote `ORDEREDBY_STATE_FILE` path (for example `/data/state.json`) and restart the worker so `/server plan` and `/server sync` track existing managed panels instead of posting duplicates.
+2. **Shared S3-compatible remote state (`ORDEREDBY_STATE_URI`)**: set `ORDEREDBY_STATE_URI=s3://<bucket>/orderedby/<guildId>.json` (alongside `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and optional `ORDEREDBY_S3_ENDPOINT` for Cloudflare R2 or Fly Tigris) so local CLI, CI, and deployed workers share one ETag-locked state object automatically.

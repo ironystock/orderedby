@@ -1,12 +1,13 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 import { guildBlueprintSchema } from "./blueprint.js";
 
 const outPath = path.resolve(import.meta.dirname, "../../blueprint.schema.json");
-const schema = zodToJsonSchema(guildBlueprintSchema, {
-  name: "OrderedByBlueprint",
-  $refStrategy: "none",
+const schema = z.toJSONSchema(guildBlueprintSchema, {
+  target: "draft-7",
+  unrepresentable: "any",
+  reused: "inline",
 });
 
 writeFileSync(outPath, `${JSON.stringify(schema, null, 2)}\n`, "utf8");

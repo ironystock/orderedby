@@ -1,0 +1,36 @@
+name: Bug Report
+description: Report a bug in OrderedBy CLI, reconciler, bot runtime, or MCP server
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Include CLI command(s) and a minimal sanitized blueprint snippet (never paste tokens or secrets).
+      placeholder: |
+        1. Run `npx orderedby plan ./discord/blueprint.json`
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OrderedBy & Node.js version
+      placeholder: "orderedby 0.6.1 / Node 22.x / OS"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Preflight checks
+      options:
+        - label: I ran `orderedby validate` and `orderedby doctor` (if applicable)
+        - label: I confirmed no secrets or bot tokens are included in this report
+          required: true
