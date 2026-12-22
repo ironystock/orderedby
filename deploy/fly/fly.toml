@@ -1,0 +1,21 @@
+# Fly.io single-worker config for OrderedBy
+# Deploy with: flyctl deploy --ha=false
+app = "my-orderedby-bot"
+primary_region = "sjc"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  ORDEREDBY_BLUEPRINT = "/config/blueprint.json"
+  ORDEREDBY_STATE_FILE = "/data/state.json"
+
+[[mounts]]
+  source = "orderedby_state"
+  destination = "/data"
+  initial_size = "1gb"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

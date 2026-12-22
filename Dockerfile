@@ -17,6 +17,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
 COPY configs ./configs
+COPY deploy ./deploy
+COPY blueprint.schema.json ./blueprint.schema.json
 
 ENTRYPOINT ["node", "/app/dist/cli.js"]
 CMD ["bot", "--sync-commands"]

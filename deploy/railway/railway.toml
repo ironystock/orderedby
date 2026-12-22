@@ -1,0 +1,16 @@
+# Railway single-worker config for OrderedBy
+# 1. Attach a persistent Volume mounted at /data in the Railway service settings.
+# 2. Set service variables:
+#      DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_GUILD_ID
+#      ORDEREDBY_BLUEPRINT=/config/blueprint.json
+#      ORDEREDBY_STATE_FILE=/data/state.json
+# 3. Do NOT expose a public HTTP domain (this is a Gateway worker only).
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+numReplicas = 1
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10

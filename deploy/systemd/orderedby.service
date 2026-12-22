@@ -1,0 +1,36 @@
+# Linux systemd unit for OrderedBy (single always-on worker)
+# Install:
+#   sudo install -d -m 750 /etc/orderedby /opt/orderedby/config
+#   sudo cp blueprint.json /opt/orderedby/config/blueprint.json
+#   sudo cp -r assets /opt/orderedby/config/assets
+#   sudo cp orderedby.env.example /etc/orderedby/orderedby.env && sudo chmod 600 /etc/orderedby/orderedby.env
+#   sudo cp orderedby.service /etc/systemd/system/my-orderedby-bot.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now my-orderedby-bot.service
+
+[Unit]
+Description=OrderedBy Discord Management Bot (my-orderedby-bot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=orderedby
+WorkingDirectory=/opt/orderedby/config
+EnvironmentFile=/etc/orderedby/orderedby.env
+Environment=NODE_ENV=production
+Environment=ORDEREDBY_BLUEPRINT=/opt/orderedby/config/blueprint.json
+Environment=ORDEREDBY_STATE_FILE=/var/lib/orderedby/state.json
+# Install globally (`npm install -g orderedby`) or point to a local dist/cli.js
+ExecStart=/usr/bin/env orderedby bot --sync-commands
+Restart=on-failure
+RestartSec=5
+MemoryMax=256M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/orderedby
+
+[Install]
+WantedBy=multi-user.target

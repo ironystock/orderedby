@@ -13,14 +13,20 @@ If you are a coding agent asked to set up, customize, reconcile, or deploy a Dis
 - **Starter templates**:
   - `configs/example/blueprint.json` — minimal starter (4 roles, 3 categories, rules + role panels).
   - `configs/studio-example/blueprint.json` — full-featured template (announcements, forums with tags, gated playtest category, support ticket threads, voice, AutoMod, custom `/games` catalog command).
+- **Modular Skills (`skills/`)**: Portable `SKILL.md` skills (`orderedby-build`, `orderedby-manage`, `orderedby-deploy`) for Claude Code, Codex, Antigravity, Cursor, and other agent harnesses.
+- **Deploy templates (`deploy/`)**: Ready-to-use single-worker configs for Fly.io, Docker Compose, Railway, Render, and Linux `systemd`.
 - **State file (`state/<guildId>.json` or `ORDEREDBY_STATE_FILE`)**: Atomic map from symbolic blueprint keys to live Discord snowflake IDs and SHA-256 panel hashes. Never commit `state/*.json` or `.env`.
 
 ---
 
 ## 2. Standard Agent Workflow
 
-### Step A — Draft & Validate Offline (No Discord Token Needed)
-1. Copy `configs/example/blueprint.json` or `configs/studio-example/blueprint.json` into the user's server config directory (e.g., `<project>/discord/blueprint.json` or `configs/<server>/blueprint.json`).
+### Step A — Scaffold, Draft & Validate Offline (No Discord Token Needed)
+1. Scaffold a self-contained `discord/` folder in the user's project repo (or copy a starter template):
+   ```bash
+   npx orderedby init ./discord --template studio --target fly --name "<Project Name>"
+   ```
+   *(Supported targets: `fly`, `compose`, `railway`, `render`, `systemd`, `none`. Inside a local clone of OrderedBy, use `npm run init -- ...`.)*
 2. Adapt `brand`, `server`, `roles`, `categories`, `panels`, `autoMod`, `emojis`, and `bot` to the user's project/community.
    - Use template tokens in copy: `{{#channelKey}}`, `{{@roleKey}}`, `{{brand.name}}`, `{{brand.tagline}}`, `{{brand.website}}`, `{{brand.contactEmail}}`, `{{server.name}}`.
    - Asset paths (`server.iconPath`, `server.bannerPath`, `emojis[].imagePath`) resolve relative to the directory containing `blueprint.json`.
@@ -42,9 +48,12 @@ Never ask the user to paste bot tokens in chat. Create `.env` from `.env.example
 4. In Discord **Server Settings → Roles**: drag the bot's managed role **above** every role it will manage/reorder/assign.
 5. *(Recommended)* Enable **Community** in **Server Settings → Enable Community** so Announcement and Forum channels create natively (otherwise OrderedBy falls back to standard text channels with warnings). Copy the Server ID (`DISCORD_GUILD_ID`).
 
-### Step C — Plan, Review, Apply, Verify Idempotency
-Always preview before applying:
+### Step C — Diagnose, Plan, Review, Apply, Verify Idempotency
+Always run preflight checks and preview before applying:
 ```bash
+# 0. Preflight check (token, Server Members Intent, bot permissions, role hierarchy, Community, Boost, state)
+npm run doctor -- <path/to/blueprint.json> --json
+
 # 1. Dry-run diff (supports --json and --all)
 npm run plan -- <path/to/blueprint.json>
 
@@ -61,8 +70,8 @@ npm run register-commands -- <path/to/blueprint.json>
 ### Step D — Deploy the Bot Durably (Always-On Single Worker)
 The bot maintains a persistent Discord Gateway WebSocket (~60 MB RAM, no inbound HTTP ports). **Never run the bot as a short-lived background process inside an agent session for production**, and **never run more than 1 replica without sharding** (duplicate instances cause double replies and failed interactions).
 
-#### Recommended: Thin Project `discord/` Folder + Base Image on Fly.io
-Put a 4-file folder in the user's project repo (e.g. `<project>/discord/`):
+#### Recommended: Thin Project `discord/` Folder + Base Image (`deploy/`)
+Put a self-contained `discord/` folder in the user's project repo via `orderedby init --target fly|compose|railway|render|systemd` (templates live in `deploy/`):
 - `blueprint.json` + `assets/`
 - `Dockerfile`:
   ```dockerfile

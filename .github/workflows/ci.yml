@@ -20,3 +20,5 @@ jobs:
       - run: npm run build
       - run: npm run validate -- configs/example/blueprint.json --json
       - run: npm run validate -- configs/studio-example/blueprint.json --json
+      - run: node dist/cli.js doctor configs/example/blueprint.json --offline --json
+      - run: npm pack --dry-run

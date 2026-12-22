@@ -8,6 +8,18 @@ import {
   registerGuildCommands,
   startBot,
 } from "./bot/client.js";
+import {
+  formatDoctorReport,
+  runDoctor,
+} from "./cli/doctor.js";
+import {
+  DEPLOY_TARGETS,
+  type DeployTarget,
+  INIT_TEMPLATES,
+  type InitTemplate,
+  formatInitResult,
+  initProject,
+} from "./cli/init.js";
 import { applyGuild, planGuild } from "./reconciler/engine.js";
 import { exportGuildToBlueprint } from "./reconciler/exporter.js";
 import { formatPlan } from "./reconciler/helpers.js";
@@ -23,6 +35,20 @@ interface ParsedArgs {
   flags: Record<string, string | boolean>;
 }
 
+const BOOLEAN_FLAGS = new Set([
+  "help",
+  "json",
+  "all",
+  "prune",
+  "no-panels",
+  "no-profile",
+  "no-automod",
+  "no-emojis",
+  "sync-commands",
+  "force",
+  "offline",
+]);
+
 function parseArgs(argv: string[]): ParsedArgs {
   const command = argv[0] ?? "help";
   const positionals: string[] = [];
@@ -35,12 +61,13 @@ function parseArgs(argv: string[]): ParsedArgs {
       if (eqIdx !== -1) {
         flags[arg.slice(2, eqIdx)] = arg.slice(eqIdx + 1);
       } else {
+        const flagName = arg.slice(2);
         const next = argv[i + 1];
-        if (next && !next.startsWith("--")) {
-          flags[arg.slice(2)] = next;
+        if (!BOOLEAN_FLAGS.has(flagName) && next && !next.startsWith("--")) {
+          flags[flagName] = next;
           i++;
         } else {
-          flags[arg.slice(2)] = true;
+          flags[flagName] = true;
         }
       }
     } else {
@@ -55,10 +82,12 @@ function printHelp(): void {
 OrderedBy — Declarative Discord server scaffolder, reconciler & management bot
 
 Usage:
-  orderedby <command> [blueprintPath] [options]
+  orderedby <command> [path] [options]
 
 Commands:
+  init [dir]                 Scaffold a project-local discord/ folder (blueprint + deploy config)
   validate [path]            Validate a blueprint JSON file offline (no Discord token needed)
+  doctor [path]              Preflight check: blueprint, token, intents, hierarchy, Community, Boost & state
   plan [path]                Dry-run diff of blueprint against the live Discord server
   apply [path]               Reconcile roles, channels, profile, AutoMod, emojis, and panels
   export [--out <file>]      Export a live Discord server into a blueprint JSON file
@@ -66,11 +95,17 @@ Commands:
   bot [path]                 Run the live management bot (slash commands, panels, logging)
 
 Options:
+  --target <target>          (init) Deploy target: ${DEPLOY_TARGETS.join("|")} (default: fly)
+  --template <tpl>           (init) Starter blueprint: ${INIT_TEMPLATES.join("|")} (default: minimal)
+  --name <serverName>        (init) Customize brand/server name and blueprint id
+  --app <appName>            (init) Customize app/service name in deploy config
+  --force                    (init) Overwrite existing files in target directory
+  --offline                  (doctor) Run offline blueprint/env/state checks without connecting to Discord
   --guild <id>               Override DISCORD_GUILD_ID
   --state <path>             Override state file path (default: state/<guildId>.json)
   --prune                    Include deletion of tracked resources removed from blueprint
   --all                      (plan) Show unchanged resources too
-  --json                     (validate, plan) Emit machine-readable JSON output
+  --json                     (init, validate, doctor, plan) Emit machine-readable JSON output
   --no-panels                (apply) Skip posting/updating managed message panels
   --no-profile               (apply) Skip server profile updates
   --no-automod               (apply) Skip AutoMod rules
@@ -154,6 +189,64 @@ async function main(): Promise<void> {
 
   if (parsed.command === "help" || parsed.flags.help) {
     printHelp();
+    return;
+  }
+
+  if (parsed.command === "init") {
+    const targetDir =
+      (typeof parsed.flags.dir === "string" ? parsed.flags.dir : undefined) ??
+      parsed.positionals[0] ??
+      "discord";
+    const template = (
+      typeof parsed.flags.template === "string" ? parsed.flags.template : "minimal"
+    ) as InitTemplate;
+    const deployTarget = (
+      typeof parsed.flags.target === "string" ? parsed.flags.target : "fly"
+    ) as DeployTarget;
+
+    const result = initProject({
+      targetDir,
+      template,
+      deployTarget,
+      name: typeof parsed.flags.name === "string" ? parsed.flags.name : undefined,
+      appName: typeof parsed.flags.app === "string" ? parsed.flags.app : undefined,
+      force: Boolean(parsed.flags.force),
+    });
+
+    if (parsed.flags.json) {
+      console.log(JSON.stringify(result, null, 2));
+    } else {
+      console.log(formatInitResult(result));
+    }
+    return;
+  }
+
+  if (parsed.command === "doctor") {
+    const bpPath = resolveBlueprintPath(parsed);
+    const guildId =
+      typeof parsed.flags.guild === "string"
+        ? parsed.flags.guild
+        : process.env.DISCORD_GUILD_ID;
+    const statePath =
+      typeof parsed.flags.state === "string"
+        ? parsed.flags.state
+        : (process.env.ORDEREDBY_STATE_FILE ?? process.env.GUILD_STATE_FILE);
+
+    const report = await runDoctor({
+      blueprintPath: bpPath,
+      token: process.env.DISCORD_TOKEN,
+      clientId: process.env.DISCORD_CLIENT_ID,
+      guildId,
+      statePath,
+      offline: Boolean(parsed.flags.offline),
+    });
+
+    if (parsed.flags.json) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log(formatDoctorReport(report));
+    }
+    if (!report.ok) process.exit(1);
     return;
   }
 

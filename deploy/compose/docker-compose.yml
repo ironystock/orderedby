@@ -1,0 +1,26 @@
+# Docker Compose single-worker config for OrderedBy
+# Place alongside blueprint.json, assets/, Dockerfile, and a gitignored .env file.
+# Run with: docker compose up -d --build
+services:
+  orderedby-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: my-orderedby-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      ORDEREDBY_BLUEPRINT: /config/blueprint.json
+      ORDEREDBY_STATE_FILE: /data/state.json
+    volumes:
+      - orderedby_state:/data
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 256M
+
+volumes:
+  orderedby_state:

@@ -4,7 +4,7 @@ Declarative Discord server scaffolder, idempotent reconciler, and live managemen
 
 Define your entire Discord server in a single version-controlled `blueprint.json` (roles, hierarchy, categories, text/announcement/forum/voice channels, permission overwrites, server profile, AutoMod rules, custom emojis, interactive panels, and bot commands), validate it offline, preview diffs with `plan`, apply idempotently with `apply`, and run the matching management bot as a single lightweight worker.
 
-> **Using a coding agent?** Point your agent at [`AGENTS.md`](./AGENTS.md) and [`blueprint.schema.json`](./blueprint.schema.json). It contains the full playbook from drafting a blueprint to deploying an always-on worker. See [`ROADMAP.md`](./ROADMAP.md) for upcoming multi-target deploy templates, modular agent skills, and local MCP plans.
+> **Using a coding agent?** Point your agent at [`AGENTS.md`](./AGENTS.md), install the modular skills in [`skills/`](./skills/README.md) (`orderedby-build`, `orderedby-manage`, `orderedby-deploy`), and reference [`blueprint.schema.json`](./blueprint.schema.json). See [`ROADMAP.md`](./ROADMAP.md) for upcoming local MCP and fleet plans.
 
 ---
 
@@ -15,6 +15,9 @@ Define your entire Discord server in a single version-controlled `blueprint.json
 - **`src/panels/`** — Branded embed + interactive component renderer with template interpolation (`{{#channelKey}}`, `{{@roleKey}}`, `{{brand.*}}`, `{{server.name}}`).
 - **`src/reconciler/`** — Idempotent Terraform-style `plan` / `apply` / `export` engine with graceful fallbacks when Community Mode or Boost Level 2 aren't enabled yet.
 - **`src/bot/`** — Live Discord gateway bot handling rules acceptance, self-assignable role pickers, support thread modals, welcome & join/leave logs, moderation slash commands, feedback routing, and in-Discord `/server status|plan|sync`.
+- **`src/cli/`** — Scaffolding (`init`) and preflight diagnostics (`doctor`) CLI modules.
+- **`deploy/`** — Single-worker deploy templates for [Fly.io, Docker Compose, Railway, Render, and Linux `systemd`](./deploy/README.md).
+- **`skills/`** — Portable [`SKILL.md`](./skills/README.md) agent skills (`orderedby-build`, `orderedby-manage`, `orderedby-deploy`).
 - **`configs/`** — Generic starter templates:
   - [`configs/example/blueprint.json`](./configs/example/blueprint.json) — minimal starter.
   - [`configs/studio-example/blueprint.json`](./configs/studio-example/blueprint.json) — full-featured studio/product template (announcements, forums, gated playtesting, support threads, AutoMod).
@@ -35,28 +38,38 @@ Define your entire Discord server in a single version-controlled `blueprint.json
 5. *(Recommended)* Enable **Community** in **Server Settings → Enable Community** so Announcement and Forum channels create natively.
 6. Copy `.env.example` to `.env` and fill in `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, and `DISCORD_GUILD_ID`.
 
-### 2. Validate, Plan, Apply, and Run
+### 2. Scaffold, Validate, Diagnose, Plan, Apply, and Run
 ```bash
-npm ci
+# 0. Scaffold a project-local discord/ folder (or run via npx orderedby init)
+npm run init -- ./discord --template studio --target fly --name "My Project"
 
 # 1. Validate a blueprint offline (no Discord token required; supports --json)
 npm run validate -- configs/studio-example/blueprint.json
 
-# 2. Preview what will be created or updated on the live server (supports --json, --all)
+# 2. Preflight diagnostics (checks token, Server Members Intent, role hierarchy, Community, Boost, state)
+npm run doctor -- configs/studio-example/blueprint.json
+
+# 3. Preview what will be created or updated on the live server (supports --json, --all)
 npm run plan -- configs/studio-example/blueprint.json
 
-# 3. Reconcile the server idempotently (non-destructive by default; opt-in --prune)
+# 4. Reconcile the server idempotently (non-destructive by default; opt-in --prune)
 npm run apply -- configs/studio-example/blueprint.json
 
-# 4. Register guild slash commands
+# 5. Register guild slash commands
 npm run register-commands -- configs/studio-example/blueprint.json
 
-# 5. Start the live management bot
+# 6. Start the live management bot
 npm run bot -- configs/studio-example/blueprint.json
 ```
 
 ### Other CLI Commands
 ```bash
+# Scaffold for another deployment target (fly | compose | railway | render | systemd | none)
+npm run init -- ./discord --target compose --template minimal --name "My Community"
+
+# Run offline preflight checks in CI (blueprint + env + state readability)
+npm run doctor -- configs/example/blueprint.json --offline --json
+
 # Export an existing Discord server into a schema-valid blueprint JSON
 npm run export -- --out configs/snapshot.json
 
@@ -86,9 +99,9 @@ npm run schema
 
 ---
 
-## Deploying Per-Project Bots (Fly.io + GHCR)
+## Deploying Per-Project Bots (Multi-Target + GHCR)
 
-Recommended pattern when managing one or more Discord servers across your projects: keep a tiny 4-file `discord/` folder inside each project repo without forking OrderedBy:
+Recommended pattern when managing one or more Discord servers across your projects: keep a tiny self-contained `discord/` folder inside each project repo without forking OrderedBy. Generate it for **Fly.io**, **Docker Compose**, **Railway**, **Render**, or bare Linux **`systemd`** via `orderedby init --target <target>` (see [`deploy/README.md`](./deploy/README.md)):
 
 ```text
 my-project/discord/

@@ -1,0 +1,27 @@
+# Render Blueprint (Background Worker) for OrderedBy
+# Never switch to type: web or increase numInstances above 1.
+services:
+  - type: worker
+    name: my-orderedby-bot
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: starter
+    numInstances: 1
+    disk:
+      name: orderedby-state
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ORDEREDBY_BLUEPRINT
+        value: /config/blueprint.json
+      - key: ORDEREDBY_STATE_FILE
+        value: /data/state.json
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_GUILD_ID
+        sync: false

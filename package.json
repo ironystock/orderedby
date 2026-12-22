@@ -1,12 +1,19 @@
 {
   "name": "orderedby",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Declarative Discord server scaffolder, reconciler, and management bot built for agent-led workflows.",
   "license": "MIT",
   "type": "module",
+  "homepage": "https://github.com/ironystock/orderedby#readme",
+  "bugs": {
+    "url": "https://github.com/ironystock/orderedby/issues"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/ironystock/orderedby.git"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "keywords": [
     "discord",
@@ -22,6 +29,8 @@
     "dist",
     "blueprint.schema.json",
     "configs",
+    "deploy",
+    "skills",
     "AGENTS.md",
     "README.md",
     "LICENSE"
@@ -36,9 +45,12 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/**/*.test.ts",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build",
     "schema": "tsx src/schema/generate-json-schema.ts",
     "cli": "tsx src/cli.ts",
+    "init": "tsx src/cli.ts init",
     "validate": "tsx src/cli.ts validate",
+    "doctor": "tsx src/cli.ts doctor",
     "plan": "tsx src/cli.ts plan",
     "apply": "tsx src/cli.ts apply",
     "export": "tsx src/cli.ts export",
