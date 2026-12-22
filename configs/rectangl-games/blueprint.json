@@ -1,0 +1,988 @@
+{
+  "schemaVersion": "1",
+  "id": "rectangl-games",
+  "brand": {
+    "name": "Rectangl Games",
+    "tagline": "Independent game studio with a soft spot for chunky pixels and puzzles that get bigger as you play.",
+    "accentColor": "#FF982D",
+    "secondaryColor": "#FFD150",
+    "successColor": "#FFE074",
+    "dangerColor": "#FA3647",
+    "footerText": "RECTANGL GAMES_ · rectangl.games",
+    "website": "https://rectangl.games/",
+    "contactEmail": "hello@rectangl.gg",
+    "links": [
+      {
+        "label": "Play Indelible",
+        "url": "https://play.indelible.win/",
+        "description": "Daily crossword that grows into a dungeon",
+        "emoji": "✒️"
+      },
+      {
+        "label": "Rectangl Games",
+        "url": "https://rectangl.games/",
+        "description": "Official studio site",
+        "emoji": "🖥️"
+      },
+      {
+        "label": "Mazecore Prototype",
+        "url": "https://rectangl.games/mazecore.html",
+        "description": "First look at the 16x9 recursive maze roguelike",
+        "emoji": "🏮"
+      },
+      {
+        "label": "Brand Kit",
+        "url": "https://rectangl.games/brand.html",
+        "description": "Logos, CRT mascot, palette & studio fonts",
+        "emoji": "🎨"
+      },
+      {
+        "label": "Privacy Policy",
+        "url": "https://rectangl.games/privacy",
+        "description": "Account & sign-in privacy details",
+        "emoji": "🔒"
+      }
+    ],
+    "projects": [
+      {
+        "key": "indelible",
+        "name": "Indelible",
+        "status": "Live now · Daily crossword",
+        "summary": "A crossword that grows into a dungeon. Each answer opens a path, and every mistake stays in ink.",
+        "url": "https://play.indelible.win/",
+        "channelKey": "indelible-chat",
+        "feedbackChannelKey": "indelible-feedback",
+        "roleKey": "indelible"
+      },
+      {
+        "key": "mazecore",
+        "name": "Mazecore (Working title)",
+        "status": "Early development · Roguelike",
+        "summary": "Your first maze fits in 16 x 9 pixels. Clear it and the camera pulls back — that whole maze was one room.",
+        "url": "https://rectangl.games/mazecore.html",
+        "channelKey": "mazecore-chat",
+        "feedbackChannelKey": "mazecore-feedback",
+        "roleKey": "mazecore"
+      }
+    ]
+  },
+  "server": {
+    "name": "Rectangl Games",
+    "description": "Official Discord for Rectangl Games — Indelible, Mazecore, devlogs, and playtesting.",
+    "iconPath": "assets/mark-avatar.png",
+    "bannerPath": "assets/cover.png",
+    "verificationLevel": "low",
+    "defaultMessageNotifications": "only_mentions",
+    "explicitContentFilter": "all_members",
+    "systemChannelKey": "introductions",
+    "rulesChannelKey": "rules",
+    "publicUpdatesChannelKey": "bot-ops"
+  },
+  "roles": [
+    {
+      "key": "founder",
+      "name": "Founder",
+      "color": "#FA3647",
+      "hoist": true,
+      "mentionable": false,
+      "permissions": ["Administrator"],
+      "category": "staff",
+      "selfAssignable": false,
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "dev-team",
+      "name": "Dev Team",
+      "color": "#FF5936",
+      "hoist": true,
+      "mentionable": true,
+      "permissions": [
+        "ManageChannels",
+        "ManageMessages",
+        "ManageThreads",
+        "ModerateMembers",
+        "ManageEvents",
+        "CreatePublicThreads",
+        "CreatePrivateThreads",
+        "EmbedLinks",
+        "AttachFiles",
+        "MentionEveryone"
+      ],
+      "category": "staff",
+      "selfAssignable": false,
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "moderator",
+      "name": "Moderator",
+      "color": "#FF982D",
+      "hoist": true,
+      "mentionable": true,
+      "permissions": [
+        "KickMembers",
+        "BanMembers",
+        "ModerateMembers",
+        "ManageMessages",
+        "ManageThreads",
+        "ViewAuditLog",
+        "MuteMembers",
+        "MoveMembers"
+      ],
+      "category": "staff",
+      "selfAssignable": false,
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "playtester",
+      "name": "Playtester",
+      "color": "#FFE074",
+      "hoist": true,
+      "mentionable": true,
+      "permissions": [],
+      "category": "access",
+      "selfAssignable": true,
+      "description": "Access playtest builds, notes, and bug channels",
+      "emoji": "🧪",
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "indelible",
+      "name": "Indelible",
+      "color": "#FFD150",
+      "hoist": false,
+      "mentionable": true,
+      "permissions": [],
+      "category": "game",
+      "selfAssignable": true,
+      "description": "Updates & discussion for Indelible daily crossword dungeons",
+      "emoji": "✒️",
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "mazecore",
+      "name": "Mazecore",
+      "color": "#FF982D",
+      "hoist": false,
+      "mentionable": true,
+      "permissions": [],
+      "category": "game",
+      "selfAssignable": true,
+      "description": "Updates & prototype peeks for Mazecore",
+      "emoji": "🏮",
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "announcements",
+      "name": "Announcements",
+      "color": "#FFE074",
+      "hoist": false,
+      "mentionable": false,
+      "permissions": [],
+      "category": "ping",
+      "selfAssignable": true,
+      "description": "Ping me for major studio releases and news",
+      "emoji": "📣",
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "devlogs",
+      "name": "Devlogs",
+      "color": "#FFF4DC",
+      "hoist": false,
+      "mentionable": false,
+      "permissions": [],
+      "category": "ping",
+      "selfAssignable": true,
+      "description": "Ping me for behind-the-scenes work-in-progress posts",
+      "emoji": "🛠️",
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "player",
+      "name": "Player",
+      "color": "#FFF4DC",
+      "hoist": false,
+      "mentionable": false,
+      "permissions": [
+        "ViewChannel",
+        "SendMessages",
+        "SendMessagesInThreads",
+        "CreatePublicThreads",
+        "EmbedLinks",
+        "AttachFiles",
+        "AddReactions",
+        "UseExternalEmojis",
+        "ReadMessageHistory",
+        "Connect",
+        "Speak",
+        "UseVAD"
+      ],
+      "category": "member",
+      "selfAssignable": false,
+      "assignOnJoin": false,
+      "assignOnRulesAccept": true
+    }
+  ],
+  "categories": [
+    {
+      "key": "start-here",
+      "name": "START HERE",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "allow": ["ViewChannel", "ReadMessageHistory"],
+          "deny": [
+            "SendMessages",
+            "CreatePublicThreads",
+            "CreatePrivateThreads",
+            "SendMessagesInThreads",
+            "AddReactions"
+          ]
+        },
+        {
+          "role": "dev-team",
+          "allow": ["SendMessages", "ManageMessages", "AddReactions"]
+        },
+        {
+          "role": "moderator",
+          "allow": ["SendMessages", "ManageMessages", "AddReactions"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "welcome",
+          "name": "welcome",
+          "type": "text",
+          "topic": "Hello, player. Welcome to Rectangl Games — start here for studio info and links."
+        },
+        {
+          "key": "rules",
+          "name": "rules",
+          "type": "text",
+          "topic": "Community guidelines. Click the button below to accept the rules and unlock chat."
+        },
+        {
+          "key": "roles",
+          "name": "roles",
+          "type": "text",
+          "topic": "Pick your game roles, playtesting access, and notification pings."
+        },
+        {
+          "key": "announcements",
+          "name": "announcements",
+          "type": "announcement",
+          "topic": "Official releases, launches, and studio news from Rectangl Games.",
+          "permissions": [
+            {
+              "role": "@everyone",
+              "allow": ["ViewChannel", "ReadMessageHistory", "AddReactions"],
+              "deny": ["SendMessages", "CreatePublicThreads", "CreatePrivateThreads"]
+            },
+            {
+              "role": "dev-team",
+              "allow": ["SendMessages", "ManageMessages"]
+            }
+          ]
+        },
+        {
+          "key": "devlogs",
+          "name": "devlogs",
+          "type": "announcement",
+          "topic": "Behind-the-scenes progress, pixel art studies, and design notes.",
+          "permissions": [
+            {
+              "role": "@everyone",
+              "allow": ["ViewChannel", "ReadMessageHistory", "AddReactions"],
+              "deny": ["SendMessages", "CreatePublicThreads", "CreatePrivateThreads"]
+            },
+            {
+              "role": "dev-team",
+              "allow": ["SendMessages", "ManageMessages"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "studio-lounge",
+      "name": "STUDIO LOUNGE",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "allow": ["ViewChannel", "ReadMessageHistory"],
+          "deny": ["SendMessages", "CreatePublicThreads", "SendMessagesInThreads", "AddReactions"]
+        },
+        {
+          "role": "player",
+          "allow": [
+            "SendMessages",
+            "CreatePublicThreads",
+            "SendMessagesInThreads",
+            "AddReactions",
+            "EmbedLinks",
+            "AttachFiles"
+          ]
+        },
+        {
+          "role": "moderator",
+          "allow": ["SendMessages", "ManageMessages", "ManageThreads"]
+        },
+        {
+          "role": "dev-team",
+          "allow": ["SendMessages", "ManageMessages", "ManageThreads"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "general",
+          "name": "general",
+          "type": "text",
+          "topic": "General chat about Rectangl Games, puzzles, pixel art, and indie games."
+        },
+        {
+          "key": "introductions",
+          "name": "introductions",
+          "type": "text",
+          "topic": "Say hello and let folks know what brought you to Rectangl Games."
+        },
+        {
+          "key": "screenshots-and-scores",
+          "name": "screenshots-and-scores",
+          "type": "text",
+          "topic": "Share your Indelible runs, streaks, high scores, and favorite moments."
+        },
+        {
+          "key": "off-topic",
+          "name": "off-topic",
+          "type": "text",
+          "topic": "Other games, crosswords, roguelikes, retro hardware, music, and random chat."
+        }
+      ]
+    },
+    {
+      "key": "indelible-cat",
+      "name": "INDELIBLE",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "allow": ["ViewChannel", "ReadMessageHistory"],
+          "deny": ["SendMessages", "CreatePublicThreads", "SendMessagesInThreads", "AddReactions"]
+        },
+        {
+          "role": "player",
+          "allow": [
+            "SendMessages",
+            "CreatePublicThreads",
+            "SendMessagesInThreads",
+            "AddReactions",
+            "EmbedLinks",
+            "AttachFiles"
+          ]
+        },
+        {
+          "role": "moderator",
+          "allow": ["SendMessages", "ManageMessages", "ManageThreads"]
+        },
+        {
+          "role": "dev-team",
+          "allow": ["SendMessages", "ManageMessages", "ManageThreads"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "indelible-chat",
+          "name": "indelible-chat",
+          "type": "text",
+          "topic": "General Indelible discussion — play today's puzzle at https://play.indelible.win/"
+        },
+        {
+          "key": "indelible-daily",
+          "name": "indelible-daily",
+          "type": "text",
+          "topic": "Today's Indelible crossword dungeon! Wrap answers and clues in ||spoiler tags||."
+        },
+        {
+          "key": "indelible-feedback",
+          "name": "indelible-feedback",
+          "type": "forum",
+          "topic": "Report bugs, flag tricky clues, or share ideas for Indelible. Include the puzzle date when relevant.",
+          "defaultReactionEmoji": "✒️",
+          "defaultSortOrder": "latest_activity",
+          "defaultForumLayout": "list_view",
+          "forumTags": [
+            { "name": "Bug", "emoji": "🐛" },
+            { "name": "Idea", "emoji": "💡" },
+            { "name": "Clue Feedback", "emoji": "📝" },
+            { "name": "Balance", "emoji": "⚖️" },
+            { "name": "Resolved", "emoji": "✅", "moderated": true }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "mazecore-cat",
+      "name": "MAZECORE",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "allow": ["ViewChannel", "ReadMessageHistory"],
+          "deny": ["SendMessages", "CreatePublicThreads", "SendMessagesInThreads", "AddReactions"]
+        },
+        {
+          "role": "player",
+          "allow": [
+            "SendMessages",
+            "CreatePublicThreads",
+            "SendMessagesInThreads",
+            "AddReactions",
+            "EmbedLinks",
+            "AttachFiles"
+          ]
+        },
+        {
+          "role": "moderator",
+          "allow": ["SendMessages", "ManageMessages", "ManageThreads"]
+        },
+        {
+          "role": "dev-team",
+          "allow": ["SendMessages", "ManageMessages", "ManageThreads"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "mazecore-chat",
+          "name": "mazecore-chat",
+          "type": "text",
+          "topic": "Early development chat for Mazecore (working title) — https://rectangl.games/mazecore.html"
+        },
+        {
+          "key": "mazecore-feedback",
+          "name": "mazecore-feedback",
+          "type": "forum",
+          "topic": "Prototype impressions, mechanic ideas, and visual feedback for Mazecore.",
+          "defaultReactionEmoji": "🏮",
+          "defaultSortOrder": "latest_activity",
+          "defaultForumLayout": "list_view",
+          "forumTags": [
+            { "name": "Prototype", "emoji": "🧪" },
+            { "name": "Bug", "emoji": "🐛" },
+            { "name": "Idea", "emoji": "💡" },
+            { "name": "Visuals", "emoji": "🎨" },
+            { "name": "Resolved", "emoji": "✅", "moderated": true }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "playtesting",
+      "name": "PLAYTESTING",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "deny": ["ViewChannel"]
+        },
+        {
+          "role": "playtester",
+          "allow": [
+            "ViewChannel",
+            "ReadMessageHistory",
+            "SendMessages",
+            "SendMessagesInThreads",
+            "CreatePublicThreads",
+            "AddReactions",
+            "AttachFiles",
+            "EmbedLinks"
+          ]
+        },
+        {
+          "role": "dev-team",
+          "allow": ["ViewChannel", "SendMessages", "ManageMessages", "ManageThreads"]
+        },
+        {
+          "role": "moderator",
+          "allow": ["ViewChannel", "SendMessages", "ManageMessages", "ManageThreads"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "playtest-info",
+          "name": "playtest-info",
+          "type": "text",
+          "topic": "Active playtest builds, patch notes, and what we're testing right now.",
+          "permissions": [
+            {
+              "role": "@everyone",
+              "deny": ["ViewChannel"]
+            },
+            {
+              "role": "playtester",
+              "allow": ["ViewChannel", "ReadMessageHistory", "AddReactions"],
+              "deny": ["SendMessages", "CreatePublicThreads"]
+            },
+            {
+              "role": "dev-team",
+              "allow": ["ViewChannel", "SendMessages", "ManageMessages"]
+            }
+          ]
+        },
+        {
+          "key": "playtest-chat",
+          "name": "playtest-chat",
+          "type": "text",
+          "topic": "Live impressions, quick notes, and playtest discussion."
+        },
+        {
+          "key": "playtest-bugs",
+          "name": "playtest-bugs",
+          "type": "forum",
+          "topic": "Log playtest bugs with repro steps, browser/device, and screenshots.",
+          "defaultReactionEmoji": "🧪",
+          "defaultSortOrder": "latest_activity",
+          "defaultForumLayout": "list_view",
+          "forumTags": [
+            { "name": "Indelible", "emoji": "✒️" },
+            { "name": "Mazecore", "emoji": "🏮" },
+            { "name": "Blocker", "emoji": "🚨" },
+            { "name": "Polish", "emoji": "✨" },
+            { "name": "Fixed", "emoji": "✅", "moderated": true }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "support-cat",
+      "name": "SUPPORT",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "allow": ["ViewChannel", "ReadMessageHistory"],
+          "deny": ["SendMessages", "CreatePublicThreads", "CreatePrivateThreads"]
+        },
+        {
+          "role": "player",
+          "allow": ["SendMessagesInThreads", "AttachFiles"]
+        },
+        {
+          "role": "dev-team",
+          "allow": ["SendMessages", "ManageThreads", "ManageMessages"]
+        },
+        {
+          "role": "moderator",
+          "allow": ["SendMessages", "ManageThreads", "ManageMessages"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "help-and-support",
+          "name": "help-and-support",
+          "type": "text",
+          "topic": "Need help with your Rectangl account, sign-in, or a game issue? Open a support thread below."
+        }
+      ]
+    },
+    {
+      "key": "voice-cat",
+      "name": "VOICE",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "allow": ["ViewChannel"],
+          "deny": ["Connect"]
+        },
+        {
+          "role": "player",
+          "allow": ["Connect", "Speak", "Stream", "UseVAD"]
+        },
+        {
+          "role": "dev-team",
+          "allow": ["Connect", "Speak", "Stream", "MuteMembers", "MoveMembers"]
+        },
+        {
+          "role": "moderator",
+          "allow": ["Connect", "Speak", "MuteMembers", "MoveMembers"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "voice-lounge",
+          "name": "Lounge",
+          "type": "voice"
+        },
+        {
+          "key": "voice-dev-stream",
+          "name": "Dev Stream",
+          "type": "voice"
+        }
+      ]
+    },
+    {
+      "key": "staff-cat",
+      "name": "STAFF",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "deny": ["ViewChannel"]
+        },
+        {
+          "role": "dev-team",
+          "allow": ["ViewChannel", "SendMessages", "ReadMessageHistory", "ManageMessages"]
+        },
+        {
+          "role": "moderator",
+          "allow": ["ViewChannel", "SendMessages", "ReadMessageHistory", "ManageMessages"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "staff-chat",
+          "name": "staff-chat",
+          "type": "text",
+          "topic": "Private coordination for Rectangl Games team and moderators."
+        },
+        {
+          "key": "bot-ops",
+          "name": "bot-ops",
+          "type": "text",
+          "topic": "Run /server plan, /server sync, and check GuildForge status here."
+        },
+        {
+          "key": "mod-log",
+          "name": "mod-log",
+          "type": "text",
+          "topic": "Automated audit trail for moderation actions, joins/leaves, and support threads.",
+          "permissions": [
+            {
+              "role": "@everyone",
+              "deny": ["ViewChannel"]
+            },
+            {
+              "role": "dev-team",
+              "allow": ["ViewChannel", "ReadMessageHistory"],
+              "deny": ["SendMessages"]
+            },
+            {
+              "role": "moderator",
+              "allow": ["ViewChannel", "ReadMessageHistory"],
+              "deny": ["SendMessages"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "key": "welcome-card",
+      "channelKey": "welcome",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Hello, player.",
+          "description": "Welcome to **{{brand.name}}** — {{brand.tagline}}\n\nWhether you're tackling today's **Indelible** crossword dungeon or peeking at our early **Mazecore** prototype, we're glad you're here.",
+          "color": "accent",
+          "fields": [
+            {
+              "name": "1. Read & accept the rules",
+              "value": "Head over to {{#rules}} and click the button to unlock all chat channels.",
+              "inline": false
+            },
+            {
+              "name": "2. Pick your roles",
+              "value": "Grab game roles, playtest access, and announcement pings in {{#roles}}.",
+              "inline": false
+            },
+            {
+              "name": "3. Jump in",
+              "value": "Say hi in {{#introductions}}, compare daily runs in {{#indelible-daily}}, or peek at {{#mazecore-chat}}.",
+              "inline": false
+            },
+            {
+              "name": "Studio commands",
+              "value": "Try `/games`, `/links`, or `/feedback` anywhere in the server.",
+              "inline": false
+            }
+          ]
+        }
+      ],
+      "components": [
+        {
+          "type": "link_buttons",
+          "buttons": [
+            {
+              "label": "Play Indelible",
+              "url": "https://play.indelible.win/",
+              "emoji": "✒️"
+            },
+            {
+              "label": "rectangl.games",
+              "url": "https://rectangl.games/",
+              "emoji": "🖥️"
+            },
+            {
+              "label": "Brand Kit",
+              "url": "https://rectangl.games/brand.html",
+              "emoji": "🎨"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "rules-card",
+      "channelKey": "rules",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Rectangl Games — Community Rules",
+          "description": "Keep this a welcoming, low-noise space for players and creators alike.",
+          "color": "danger",
+          "fields": [
+            {
+              "name": "1. Be respectful",
+              "value": "Harassment, hate speech, slurs, personal attacks, or discriminatory behavior won't be tolerated."
+            },
+            {
+              "name": "2. Keep daily spoilers wrapped",
+              "value": "Use `||spoiler tags||` when discussing answers or clues for today's Indelible puzzle in {{#indelible-daily}} and other channels."
+            },
+            {
+              "name": "3. Keep feedback constructive",
+              "value": "Honest critique makes our games better — please direct bug reports and ideas to {{#indelible-feedback}}, {{#mazecore-feedback}}, or `/feedback`."
+            },
+            {
+              "name": "4. No spam or unsolicited self-promo",
+              "value": "No scam links, unsolicited Discord invites, or mass pings. Sharing cool indie games or pixel art you love in {{#off-topic}} is always fine."
+            },
+            {
+              "name": "5. Follow Discord's Terms & Guidelines",
+              "value": "Keep things PG-13 and adhere to Discord's Community Guidelines."
+            }
+          ],
+          "footer": "Click the button below to accept these rules and receive the Player role."
+        }
+      ],
+      "components": [
+        {
+          "type": "rules_accept",
+          "label": "I agree — unlock chat",
+          "emoji": "✅",
+          "style": "success"
+        }
+      ]
+    },
+    {
+      "key": "roles-card",
+      "channelKey": "roles",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Pick Your Roles",
+          "description": "Click any button below to toggle a role on or off. **Playtester** unlocks the hidden Playtesting channels.",
+          "color": "secondary",
+          "fields": [
+            {
+              "name": "Games & Playtesting",
+              "value": "✒️ {{@indelible}} — Indelible updates & chat\n🏮 {{@mazecore}} — Mazecore prototype news\n🧪 {{@playtester}} — Access to {{#playtest-info}} and early builds",
+              "inline": false
+            },
+            {
+              "name": "Studio Notifications",
+              "value": "📣 {{@announcements}} — Major launches & releases\n🛠️ {{@devlogs}} — Behind-the-scenes studio devlogs",
+              "inline": false
+            }
+          ]
+        }
+      ],
+      "components": [
+        {
+          "type": "role_buttons",
+          "roleKeys": ["indelible", "mazecore", "playtester"],
+          "style": "primary"
+        },
+        {
+          "type": "role_buttons",
+          "roleKeys": ["announcements", "devlogs"],
+          "style": "secondary"
+        }
+      ]
+    },
+    {
+      "key": "playtest-card",
+      "channelKey": "playtest-info",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Welcome, Playtester",
+          "description": "Thanks for helping shape early Rectangl Games builds. We'll post active test links and focus areas here.",
+          "color": "secondary",
+          "fields": [
+            {
+              "name": "How to report bugs",
+              "value": "Open a post in {{#playtest-bugs}} with what happened, your browser/device, and a screenshot if handy."
+            },
+            {
+              "name": "Quick impressions",
+              "value": "Drop raw thoughts, difficulty notes, and first reactions in {{#playtest-chat}}."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "support-card",
+      "channelKey": "help-and-support",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Help & Support",
+          "description": "Having trouble with a Rectangl account, sign-in, or a game bug? Click **Open Support Thread** below to start a thread directly with the team.",
+          "color": "accent",
+          "fields": [
+            {
+              "name": "Account & privacy",
+              "value": "Account deletion and sign-in policy details are always available at https://rectangl.games/privacy."
+            },
+            {
+              "name": "Direct email",
+              "value": "Prefer email or press inquiries? Reach us at `{{brand.contactEmail}}`."
+            }
+          ]
+        }
+      ],
+      "components": [
+        {
+          "type": "support_ticket",
+          "label": "Open Support Thread",
+          "emoji": "🛟",
+          "style": "primary",
+          "modalTitle": "Rectangl Games Support"
+        },
+        {
+          "type": "link_buttons",
+          "buttons": [
+            {
+              "label": "Privacy & Account Help",
+              "url": "https://rectangl.games/privacy",
+              "emoji": "🔒"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "autoMod": [
+    {
+      "key": "mention-spam",
+      "name": "GuildForge: Block Mention Spam",
+      "enabled": true,
+      "trigger": {
+        "type": "mention_spam",
+        "limit": 5
+      },
+      "exemptRoleKeys": ["founder", "dev-team", "moderator"],
+      "exemptChannelKeys": [],
+      "actions": [
+        {
+          "type": "block_message",
+          "customMessage": "Please avoid mass-mentioning members or roles."
+        },
+        {
+          "type": "alert",
+          "channelKey": "mod-log"
+        }
+      ]
+    },
+    {
+      "key": "keyword-presets",
+      "name": "GuildForge: Severe Language Filter",
+      "enabled": true,
+      "trigger": {
+        "type": "keyword_preset",
+        "presets": ["slurs", "sexual_content"],
+        "allowList": []
+      },
+      "exemptRoleKeys": ["founder", "dev-team", "moderator"],
+      "exemptChannelKeys": ["staff-chat"],
+      "actions": [
+        {
+          "type": "block_message",
+          "customMessage": "That message was blocked by server AutoMod."
+        },
+        {
+          "type": "alert",
+          "channelKey": "mod-log"
+        }
+      ]
+    },
+    {
+      "key": "block-invites",
+      "name": "GuildForge: Block Unsolicited Discord Invites",
+      "enabled": true,
+      "trigger": {
+        "type": "keyword",
+        "keywords": ["discord.gg/*", "discord.com/invite/*"],
+        "regexPatterns": [],
+        "allowList": []
+      },
+      "exemptRoleKeys": ["founder", "dev-team", "moderator"],
+      "exemptChannelKeys": ["staff-chat"],
+      "actions": [
+        {
+          "type": "block_message",
+          "customMessage": "External Discord invite links are disabled here."
+        },
+        {
+          "type": "alert",
+          "channelKey": "mod-log"
+        }
+      ]
+    }
+  ],
+  "emojis": [
+    {
+      "key": "crt-mascot",
+      "name": "rectangl_crt",
+      "imagePath": "assets/mascot-128.png"
+    },
+    {
+      "key": "striped-r",
+      "name": "rectangl_r",
+      "imagePath": "assets/rectangl-192.png"
+    }
+  ],
+  "bot": {
+    "staffRoleKeys": ["founder", "dev-team", "moderator"],
+    "adminRoleKeys": ["founder", "dev-team"],
+    "modLogChannelKey": "mod-log",
+    "welcomeChannelKey": "introductions",
+    "welcomeMessage": "Hello, {{user}}! Welcome to **{{server.name}}** — accept the rules in {{#rules}} to unlock chat and grab your roles in {{#roles}}.",
+    "support": {
+      "channelKey": "help-and-support",
+      "staffRoleKeys": ["founder", "dev-team", "moderator"],
+      "welcomeMessage": "Thanks for reaching out! Share any extra screenshots or details here and someone from **{{brand.name}}** will reply soon.",
+      "autoArchiveMinutes": 4320
+    },
+    "catalogCommand": {
+      "name": "games",
+      "description": "See Rectangl Games projects and official links"
+    },
+    "feedback": {
+      "enabled": true,
+      "defaultChannelKey": "indelible-feedback"
+    },
+    "logging": {
+      "memberJoinLeave": true,
+      "messageDelete": false,
+      "messageEdit": false,
+      "modActions": true
+    }
+  }
+}

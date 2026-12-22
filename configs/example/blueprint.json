@@ -1,0 +1,227 @@
+{
+  "schemaVersion": "1",
+  "id": "example-community",
+  "brand": {
+    "name": "Example Community",
+    "tagline": "A clean starter Discord blueprint built with GuildForge.",
+    "accentColor": "#5865F2",
+    "secondaryColor": "#57F287",
+    "dangerColor": "#ED4245",
+    "footerText": "Powered by GuildForge",
+    "website": "https://example.com/",
+    "links": [
+      {
+        "label": "Website",
+        "url": "https://example.com/",
+        "description": "Project homepage"
+      }
+    ],
+    "projects": [
+      {
+        "key": "main-project",
+        "name": "Main Project",
+        "status": "Active",
+        "summary": "Describe your product, game, or community focus here.",
+        "url": "https://example.com/",
+        "channelKey": "general"
+      }
+    ]
+  },
+  "server": {
+    "name": "Example Community",
+    "description": "Starter server template.",
+    "verificationLevel": "low",
+    "defaultMessageNotifications": "only_mentions",
+    "explicitContentFilter": "all_members"
+  },
+  "roles": [
+    {
+      "key": "admin",
+      "name": "Admin",
+      "color": "#ED4245",
+      "hoist": true,
+      "mentionable": false,
+      "permissions": ["Administrator"],
+      "category": "staff",
+      "selfAssignable": false,
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "mod",
+      "name": "Moderator",
+      "color": "#FEE75C",
+      "hoist": true,
+      "mentionable": true,
+      "permissions": ["KickMembers", "BanMembers", "ModerateMembers", "ManageMessages"],
+      "category": "staff",
+      "selfAssignable": false,
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "updates",
+      "name": "Updates",
+      "color": "#5865F2",
+      "hoist": false,
+      "mentionable": false,
+      "permissions": [],
+      "category": "ping",
+      "selfAssignable": true,
+      "description": "Receive release and news pings",
+      "emoji": "📣",
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "member",
+      "name": "Member",
+      "color": "#99AAB5",
+      "hoist": false,
+      "mentionable": false,
+      "permissions": ["ViewChannel", "SendMessages", "AddReactions", "ReadMessageHistory"],
+      "category": "member",
+      "selfAssignable": false,
+      "assignOnJoin": false,
+      "assignOnRulesAccept": true
+    }
+  ],
+  "categories": [
+    {
+      "key": "info",
+      "name": "INFO",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "allow": ["ViewChannel", "ReadMessageHistory"],
+          "deny": ["SendMessages"]
+        },
+        {
+          "role": "mod",
+          "allow": ["SendMessages", "ManageMessages"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "rules",
+          "name": "rules",
+          "type": "text",
+          "topic": "Server rules and verification."
+        },
+        {
+          "key": "roles",
+          "name": "roles",
+          "type": "text",
+          "topic": "Self-assignable roles."
+        }
+      ]
+    },
+    {
+      "key": "community",
+      "name": "COMMUNITY",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "allow": ["ViewChannel", "ReadMessageHistory"],
+          "deny": ["SendMessages"]
+        },
+        {
+          "role": "member",
+          "allow": ["SendMessages", "AddReactions", "CreatePublicThreads"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "general",
+          "name": "general",
+          "type": "text",
+          "topic": "General discussion."
+        }
+      ]
+    },
+    {
+      "key": "staff",
+      "name": "STAFF",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "deny": ["ViewChannel"]
+        },
+        {
+          "role": "mod",
+          "allow": ["ViewChannel", "SendMessages", "ReadMessageHistory"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "mod-log",
+          "name": "mod-log",
+          "type": "text",
+          "topic": "Moderation and audit logs."
+        }
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "key": "rules-panel",
+      "channelKey": "rules",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Welcome to {{brand.name}}",
+          "description": "Be respectful, keep it welcoming, and follow Discord's guidelines.",
+          "color": "accent"
+        }
+      ],
+      "components": [
+        {
+          "type": "rules_accept",
+          "label": "Accept Rules",
+          "emoji": "✅",
+          "style": "success"
+        }
+      ]
+    },
+    {
+      "key": "roles-panel",
+      "channelKey": "roles",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Choose Your Roles",
+          "description": "Toggle optional roles below.",
+          "color": "secondary"
+        }
+      ],
+      "components": [
+        {
+          "type": "role_buttons",
+          "roleKeys": ["updates"],
+          "style": "primary"
+        }
+      ]
+    }
+  ],
+  "autoMod": [],
+  "emojis": [],
+  "bot": {
+    "staffRoleKeys": ["admin", "mod"],
+    "adminRoleKeys": ["admin"],
+    "modLogChannelKey": "mod-log",
+    "catalogCommand": {
+      "name": "projects",
+      "description": "Browse community projects and links"
+    },
+    "feedback": {
+      "enabled": true,
+      "defaultChannelKey": "general"
+    },
+    "logging": {
+      "memberJoinLeave": true,
+      "messageDelete": false,
+      "messageEdit": false,
+      "modActions": true
+    }
+  }
+}
