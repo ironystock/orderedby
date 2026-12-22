@@ -1,0 +1,188 @@
+{
+  "$schema": "../../blueprint.schema.json",
+  "schemaVersion": "1",
+  "id": "creator-community",
+  "brand": {
+    "name": "Example Creator",
+    "tagline": "Streams, videos, community events, and hangouts.",
+    "accentColor": "#EC4899",
+    "secondaryColor": "#8B5CF6",
+    "successColor": "#10B981",
+    "dangerColor": "#EF4444",
+    "footerText": "Example Creator Community",
+    "website": "https://example.com/",
+    "links": [
+      { "label": "YouTube", "url": "https://youtube.com/", "description": "Videos & VODs" },
+      { "label": "Twitch", "url": "https://twitch.tv/", "description": "Live streams" }
+    ],
+    "projects": []
+  },
+  "server": {
+    "name": "Example Creator Lounge",
+    "description": "Live stream notifications, clips, art, and watch parties.",
+    "verificationLevel": "low",
+    "defaultMessageNotifications": "only_mentions",
+    "explicitContentFilter": "all_members",
+    "rulesChannelKey": "rules",
+    "publicUpdatesChannelKey": "mod-log"
+  },
+  "roles": [
+    {
+      "key": "creator",
+      "name": "Creator",
+      "color": "#EC4899",
+      "hoist": true,
+      "permissions": ["Administrator"],
+      "category": "staff"
+    },
+    {
+      "key": "mod",
+      "name": "Moderator",
+      "color": "#8B5CF6",
+      "hoist": true,
+      "mentionable": true,
+      "permissions": ["KickMembers", "BanMembers", "ModerateMembers", "ManageMessages"],
+      "category": "staff"
+    },
+    {
+      "key": "live-ping",
+      "name": "Live Alerts",
+      "color": "#EF4444",
+      "selfAssignable": true,
+      "emoji": "🔴",
+      "category": "ping"
+    },
+    {
+      "key": "video-ping",
+      "name": "New Videos",
+      "color": "#F59E0B",
+      "selfAssignable": true,
+      "emoji": "🎬",
+      "category": "ping"
+    },
+    {
+      "key": "team-pink",
+      "name": "Pink",
+      "color": "#EC4899",
+      "selfAssignable": true,
+      "category": "custom"
+    },
+    {
+      "key": "team-purple",
+      "name": "Purple",
+      "color": "#8B5CF6",
+      "selfAssignable": true,
+      "category": "custom"
+    },
+    {
+      "key": "team-teal",
+      "name": "Teal",
+      "color": "#14B8A6",
+      "selfAssignable": true,
+      "category": "custom"
+    },
+    {
+      "key": "member",
+      "name": "Member",
+      "color": "#CBD5E1",
+      "permissions": ["ViewChannel", "SendMessages", "AddReactions", "ReadMessageHistory"],
+      "category": "member",
+      "assignOnRulesAccept": true
+    }
+  ],
+  "categories": [
+    {
+      "key": "welcome",
+      "name": "WELCOME",
+      "permissions": [
+        { "role": "@everyone", "allow": ["ViewChannel", "ReadMessageHistory"], "deny": ["SendMessages"] },
+        { "role": "mod", "allow": ["SendMessages", "ManageMessages"] }
+      ],
+      "channels": [
+        { "key": "rules", "name": "rules", "type": "text", "topic": "Server rules and verification." },
+        { "key": "announcements", "name": "live-and-news", "type": "announcement", "topic": "Stream alerts and uploads." },
+        { "key": "roles", "name": "roles", "type": "text", "topic": "Pick your notification pings and color." }
+      ]
+    },
+    {
+      "key": "hangout",
+      "name": "HANGOUT",
+      "permissions": [
+        { "role": "@everyone", "allow": ["ViewChannel", "ReadMessageHistory"], "deny": ["SendMessages"] },
+        { "role": "member", "allow": ["SendMessages", "AddReactions", "AttachFiles", "EmbedLinks"] }
+      ],
+      "channels": [
+        { "key": "general", "name": "general", "type": "text", "topic": "Main community chat." },
+        { "key": "clips", "name": "clips-and-art", "type": "text", "topic": "Share stream clips, memes, and fan art." },
+        { "key": "stage", "name": "Community Stage", "type": "stage" },
+        { "key": "voice", "name": "Chill Voice", "type": "voice", "userLimit": 12 }
+      ]
+    },
+    {
+      "key": "staff",
+      "name": "MODERATION",
+      "permissions": [
+        { "role": "@everyone", "deny": ["ViewChannel"] },
+        { "role": "mod", "allow": ["ViewChannel", "SendMessages", "ReadMessageHistory"] }
+      ],
+      "channels": [
+        { "key": "mod-log", "name": "mod-log", "type": "text", "topic": "Moderation audit logs." }
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "key": "rules-panel",
+      "channelKey": "rules",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Welcome to {{brand.name}}",
+          "description": "Keep chat chill, respect everyone, and enjoy the stream!",
+          "color": "accent"
+        }
+      ],
+      "components": [
+        { "type": "rules_accept", "label": "Join the Community", "emoji": "🎉", "style": "success" }
+      ]
+    },
+    {
+      "key": "roles-panel",
+      "channelKey": "roles",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Pings & Name Color",
+          "description": "Toggle stream/video alerts below, or pick one exclusive color role.",
+          "color": "secondary"
+        }
+      ],
+      "components": [
+        { "type": "role_buttons", "roleKeys": ["live-ping", "video-ping"], "style": "primary" },
+        { "type": "role_buttons", "roleKeys": ["team-pink", "team-purple", "team-teal"], "style": "secondary", "exclusive": true }
+      ]
+    }
+  ],
+  "autoMod": [
+    {
+      "key": "profanity-filter",
+      "name": "Block Slurs & Harassment",
+      "trigger": { "type": "keyword_preset", "presets": ["slurs"] },
+      "exemptRoleKeys": ["creator", "mod"],
+      "actions": [
+        { "type": "block_message" },
+        { "type": "alert", "channelKey": "mod-log" }
+      ]
+    }
+  ],
+  "emojis": [],
+  "stickers": [],
+  "bot": {
+    "staffRoleKeys": ["creator", "mod"],
+    "adminRoleKeys": ["creator"],
+    "modLogChannelKey": "mod-log",
+    "catalogCommand": { "name": "socials", "description": "Browse channels and official socials" },
+    "feedback": { "enabled": false },
+    "logging": { "memberJoinLeave": true, "messageDelete": false, "messageEdit": false, "modActions": true }
+  }
+}

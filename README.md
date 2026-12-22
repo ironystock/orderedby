@@ -20,9 +20,12 @@ Define your entire Discord server in a single version-controlled `blueprint.json
 - **`src/mcp/`** — Zero-extra-dependency local stdio MCP server (`orderedby mcp`) exposing read-only and explicit mutating tools with secret redaction and `--read-only` mode.
 - **`deploy/`** — Single-worker deploy templates for [Fly.io, Docker Compose, Railway, Render, and Linux `systemd`](./deploy/README.md).
 - **`skills/`** — Portable [`SKILL.md`](./skills/README.md) agent skills (`orderedby-build`, `orderedby-manage`, `orderedby-deploy`).
-- **`configs/`** — Generic starter templates:
+- **`configs/`** — Generic starter templates (`minimal`, `studio`, `oss`, `saas`, `creator`) + `fleet.example.json`:
   - [`configs/example/blueprint.json`](./configs/example/blueprint.json) — minimal starter.
   - [`configs/studio-example/blueprint.json`](./configs/studio-example/blueprint.json) — full-featured studio/product template (announcements, forums, gated playtesting, support threads, AutoMod).
+  - [`configs/oss-example/blueprint.json`](./configs/oss-example/blueprint.json) — open-source project template (help & RFC forums, triage roles, maintainer office hours stage).
+  - [`configs/saas-example/blueprint.json`](./configs/saas-example/blueprint.json) — SaaS product template (changelog, support desk, beta application intake form, office hours stage).
+  - [`configs/creator-example/blueprint.json`](./configs/creator-example/blueprint.json) — creator/streamer community template (exclusive color roles, stream alerts, stage).
 
 ---
 
@@ -67,21 +70,34 @@ npm run bot -- configs/studio-example/blueprint.json
 ### Other CLI Commands
 ```bash
 # Scaffold for another deployment target (fly | compose | railway | render | systemd | none)
-npm run init -- ./discord --target compose --template minimal --name "My Community"
+# and template preset (minimal | studio | oss | saas | creator)
+npm run init -- ./discord --target compose --template saas --name "My Product"
 
 # Run offline preflight checks in CI (blueprint + env + state readability)
 npm run doctor -- configs/example/blueprint.json --offline --json
 
+# Check for live drift with Terraform-style exit codes (0 = clean, 2 = drift, 1 = error)
+npm run plan -- configs/studio-example/blueprint.json --exit-code
+
+# Post a branded release announcement from CI/CD
+npm run announce -- configs/studio-example/blueprint.json --title "v1.0 Released" --message "Download now!" --url https://example.com --publish
+
 # Inspect live Discord server roles, channels, AutoMod, emojis, and tracked panels
 npm run inspect -- --json
 
-# Export an existing Discord server into a schema-valid blueprint JSON
-npm run export -- --out configs/snapshot.json
+# Export an existing Discord server into a schema-valid blueprint JSON (+ adoption state)
+npm run export -- --out configs/snapshot.json --write-state
 
 # Validate, doctor, or plan across multiple servers from an orderedby.fleet.json manifest
 npm run fleet -- validate configs/fleet.example.json
 npm run fleet -- doctor configs/fleet.example.json --offline
-npm run fleet -- plan orderedby.fleet.json --only studio-main
+npm run fleet -- plan orderedby.fleet.json --only studio-main --exit-code
+
+# Run one lightweight multi-guild bot process across a fleet manifest
+npm run bot -- --fleet orderedby.fleet.json --sync-commands
+
+# Use S3 / Cloudflare R2 / Fly Tigris as a shared state backend (native SigV4, zero extra deps)
+ORDEREDBY_STATE_URI=s3://my-bucket/orderedby/state.json npm run apply -- configs/studio-example/blueprint.json
 
 # Start the local stdio MCP server (pass --read-only to disable mutating tools)
 npm run mcp -- --blueprint configs/studio-example/blueprint.json

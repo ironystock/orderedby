@@ -16,7 +16,7 @@ export const SUPPORTED_MCP_PROTOCOL_VERSIONS = [
 
 export const MCP_SERVER_INFO = {
   name: "orderedby",
-  version: "0.3.0",
+  version: "0.6.0",
 };
 
 export interface JsonRpcRequest {

@@ -337,16 +337,191 @@ export function validateBlueprintObject(
   };
 }
 
-export function loadAndValidateBlueprint(filePath: string): ValidationResult {
-  const absPath = path.resolve(filePath);
-  const baseDir = path.dirname(absPath);
+function isPlainObject(val: unknown): val is Record<string, unknown> {
+  return Boolean(val) && typeof val === "object" && !Array.isArray(val);
+}
+
+function rebaseAssetPath(
+  assetPath: unknown,
+  fromDir: string,
+  toDir: string,
+): unknown {
+  if (typeof assetPath !== "string" || !assetPath || path.isAbsolute(assetPath)) {
+    return assetPath;
+  }
+  const abs = path.resolve(fromDir, assetPath);
+  return path.relative(toDir, abs).split(path.sep).join("/");
+}
+
+function rebaseParentAssets(
+  parent: Record<string, unknown>,
+  parentDir: string,
+  childDir: string,
+): Record<string, unknown> {
+  if (path.resolve(parentDir) === path.resolve(childDir)) return parent;
+  const copy: Record<string, unknown> = structuredClone(parent);
+  if (isPlainObject(copy.server)) {
+    copy.server.iconPath = rebaseAssetPath(copy.server.iconPath, parentDir, childDir);
+    copy.server.bannerPath = rebaseAssetPath(copy.server.bannerPath, parentDir, childDir);
+  }
+  if (Array.isArray(copy.roles)) {
+    for (const r of copy.roles) {
+      if (isPlainObject(r)) {
+        r.iconPath = rebaseAssetPath(r.iconPath, parentDir, childDir);
+      }
+    }
+  }
+  for (const field of ["emojis", "stickers"] as const) {
+    const arr = copy[field];
+    if (Array.isArray(arr)) {
+      for (const item of arr) {
+        if (isPlainObject(item)) {
+          item.imagePath = rebaseAssetPath(item.imagePath, parentDir, childDir);
+        }
+      }
+    }
+  }
+  return copy;
+}
+
+function mergeKeyedArray(parentArr: unknown, childArr: unknown): unknown[] {
+  const base = Array.isArray(parentArr) ? parentArr : [];
+  const next = Array.isArray(childArr) ? childArr : [];
+  if (base.length === 0) return next;
+  if (next.length === 0) return base;
+
+  const result = base.map((item) => structuredClone(item));
+  const indexByKey = new Map<string, number>();
+  result.forEach((item, idx) => {
+    if (isPlainObject(item) && typeof item.key === "string") {
+      indexByKey.set(item.key, idx);
+    }
+  });
+
+  for (const item of next) {
+    if (isPlainObject(item) && typeof item.key === "string" && indexByKey.has(item.key)) {
+      const idx = indexByKey.get(item.key)!;
+      const existing = result[idx];
+      if (isPlainObject(existing)) {
+        result[idx] = { ...existing, ...item };
+      } else {
+        result[idx] = item;
+      }
+    } else {
+      result.push(item);
+    }
+  }
+  return result;
+}
+
+function mergeCategories(parentCats: unknown, childCats: unknown): unknown[] {
+  const base = Array.isArray(parentCats) ? parentCats : [];
+  const next = Array.isArray(childCats) ? childCats : [];
+  if (base.length === 0) return next;
+  if (next.length === 0) return base;
+
+  const result = base.map((c) => structuredClone(c));
+  const indexByKey = new Map<string, number>();
+  result.forEach((c, idx) => {
+    if (isPlainObject(c) && typeof c.key === "string") {
+      indexByKey.set(c.key, idx);
+    }
+  });
+
+  for (const cat of next) {
+    if (isPlainObject(cat) && typeof cat.key === "string" && indexByKey.has(cat.key)) {
+      const idx = indexByKey.get(cat.key)!;
+      const existing = result[idx];
+      if (isPlainObject(existing)) {
+        result[idx] = {
+          ...existing,
+          ...cat,
+          channels: mergeKeyedArray(existing.channels, cat.channels),
+        };
+      } else {
+        result[idx] = cat;
+      }
+    } else {
+      result.push(cat);
+    }
+  }
+  return result;
+}
+
+function mergeObjects(
+  parent: Record<string, unknown>,
+  child: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...parent };
+  for (const [k, v] of Object.entries(child)) {
+    if (v === undefined) continue;
+    const prev = out[k];
+    if (isPlainObject(prev) && isPlainObject(v)) {
+      out[k] = mergeObjects(prev, v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+export function mergeBlueprintObjects(
+  parent: Record<string, unknown>,
+  child: Record<string, unknown>,
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...parent, ...child };
+  delete merged.extends;
+
+  if (isPlainObject(parent.brand) || isPlainObject(child.brand)) {
+    const pBrand = isPlainObject(parent.brand) ? parent.brand : {};
+    const cBrand = isPlainObject(child.brand) ? child.brand : {};
+    merged.brand = {
+      ...mergeObjects(pBrand, cBrand),
+      projects: mergeKeyedArray(pBrand.projects, cBrand.projects),
+    };
+  }
+  if (isPlainObject(parent.server) || isPlainObject(child.server)) {
+    merged.server = mergeObjects(
+      isPlainObject(parent.server) ? parent.server : {},
+      isPlainObject(child.server) ? child.server : {},
+    );
+  }
+  if (isPlainObject(parent.bot) || isPlainObject(child.bot)) {
+    merged.bot = mergeObjects(
+      isPlainObject(parent.bot) ? parent.bot : {},
+      isPlainObject(child.bot) ? child.bot : {},
+    );
+  }
+
+  merged.roles = mergeKeyedArray(parent.roles, child.roles);
+  merged.categories = mergeCategories(parent.categories, child.categories);
+  merged.panels = mergeKeyedArray(parent.panels, child.panels);
+  merged.autoMod = mergeKeyedArray(parent.autoMod, child.autoMod);
+  merged.emojis = mergeKeyedArray(parent.emojis, child.emojis);
+  merged.stickers = mergeKeyedArray(parent.stickers, child.stickers);
+
+  return merged;
+}
+
+function resolveBlueprintWithExtends(
+  absPath: string,
+  visited: Set<string>,
+): { ok: true; data: unknown } | { ok: false; error: ValidationIssue } {
+  if (visited.has(absPath)) {
+    return {
+      ok: false,
+      error: {
+        path: "extends",
+        message: `Circular blueprint extends detected involving: ${absPath}`,
+      },
+    };
+  }
+  visited.add(absPath);
 
   if (!existsSync(absPath)) {
     return {
       ok: false,
-      baseDir,
-      errors: [{ path: "(file)", message: `Blueprint file not found: ${absPath}` }],
-      warnings: [],
+      error: { path: "(file)", message: `Blueprint file not found: ${absPath}` },
     };
   }
 
@@ -356,16 +531,54 @@ export function loadAndValidateBlueprint(filePath: string): ValidationResult {
   } catch (err) {
     return {
       ok: false,
-      baseDir,
-      errors: [
-        {
-          path: "(json)",
-          message: `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`,
+      error: {
+        path: "(json)",
+        message: `Invalid JSON in ${absPath}: ${err instanceof Error ? err.message : String(err)}`,
+      },
+    };
+  }
+
+  if (isPlainObject(parsedJson) && typeof parsedJson.extends === "string" && parsedJson.extends.trim()) {
+    const childDir = path.dirname(absPath);
+    const parentAbsPath = path.resolve(childDir, parsedJson.extends);
+    const parentResolved = resolveBlueprintWithExtends(parentAbsPath, visited);
+    if (!parentResolved.ok) return parentResolved;
+    if (!isPlainObject(parentResolved.data)) {
+      return {
+        ok: false,
+        error: {
+          path: "extends",
+          message: `Parent blueprint at ${parentAbsPath} must be a JSON object`,
         },
-      ],
+      };
+    }
+    const rebasedParent = rebaseParentAssets(
+      parentResolved.data,
+      path.dirname(parentAbsPath),
+      childDir,
+    );
+    return {
+      ok: true,
+      data: mergeBlueprintObjects(rebasedParent, parsedJson),
+    };
+  }
+
+  return { ok: true, data: parsedJson };
+}
+
+export function loadAndValidateBlueprint(filePath: string): ValidationResult {
+  const absPath = path.resolve(filePath);
+  const baseDir = path.dirname(absPath);
+
+  const resolved = resolveBlueprintWithExtends(absPath, new Set());
+  if (!resolved.ok) {
+    return {
+      ok: false,
+      baseDir,
+      errors: [resolved.error],
       warnings: [],
     };
   }
 
-  return validateBlueprintObject(parsedJson, baseDir);
+  return validateBlueprintObject(resolved.data, baseDir);
 }

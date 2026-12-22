@@ -20,6 +20,9 @@ jobs:
       - run: npm run build
       - run: npm run validate -- configs/example/blueprint.json --json
       - run: npm run validate -- configs/studio-example/blueprint.json --json
+      - run: npm run validate -- configs/oss-example/blueprint.json --json
+      - run: npm run validate -- configs/saas-example/blueprint.json --json
+      - run: npm run validate -- configs/creator-example/blueprint.json --json
       - run: node dist/cli.js doctor configs/example/blueprint.json --offline --json
       - run: node dist/cli.js fleet validate configs/fleet.example.json --json
       - run: node dist/cli.js fleet doctor configs/fleet.example.json --offline --json

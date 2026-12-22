@@ -1,0 +1,230 @@
+{
+  "$schema": "../../blueprint.schema.json",
+  "schemaVersion": "1",
+  "id": "saas-product",
+  "brand": {
+    "name": "Example SaaS",
+    "tagline": "Product updates, customer support, and beta feedback.",
+    "accentColor": "#6366F1",
+    "secondaryColor": "#0EA5E9",
+    "successColor": "#22C55E",
+    "dangerColor": "#EF4444",
+    "footerText": "Example SaaS Community",
+    "website": "https://example.com/",
+    "contactEmail": "support@example.com",
+    "links": [
+      { "label": "App", "url": "https://app.example.com/", "description": "Launch dashboard" },
+      { "label": "Changelog", "url": "https://example.com/changelog", "description": "Latest releases" }
+    ],
+    "projects": [
+      {
+        "key": "platform",
+        "name": "Platform",
+        "status": "Live",
+        "summary": "Core web app, API, and integrations.",
+        "url": "https://example.com/",
+        "channelKey": "general",
+        "feedbackChannelKey": "feature-requests"
+      }
+    ]
+  },
+  "server": {
+    "name": "Example SaaS Community",
+    "description": "Product changelog, support tickets, and early-access beta.",
+    "verificationLevel": "medium",
+    "defaultMessageNotifications": "only_mentions",
+    "explicitContentFilter": "all_members",
+    "rulesChannelKey": "rules",
+    "publicUpdatesChannelKey": "mod-log"
+  },
+  "roles": [
+    {
+      "key": "team",
+      "name": "Team",
+      "color": "#6366F1",
+      "hoist": true,
+      "mentionable": true,
+      "permissions": ["Administrator"],
+      "category": "staff"
+    },
+    {
+      "key": "support",
+      "name": "Support",
+      "color": "#0EA5E9",
+      "hoist": true,
+      "mentionable": true,
+      "permissions": ["ManageMessages", "ManageThreads", "ModerateMembers"],
+      "category": "staff"
+    },
+    {
+      "key": "beta",
+      "name": "Beta Tester",
+      "color": "#F59E0B",
+      "hoist": true,
+      "category": "access"
+    },
+    {
+      "key": "changelog-ping",
+      "name": "Changelog",
+      "color": "#22C55E",
+      "selfAssignable": true,
+      "description": "Product release announcements",
+      "emoji": "🚀",
+      "category": "ping"
+    },
+    {
+      "key": "member",
+      "name": "Member",
+      "color": "#94A3B8",
+      "permissions": ["ViewChannel", "SendMessages", "AddReactions", "ReadMessageHistory"],
+      "category": "member",
+      "assignOnRulesAccept": true
+    }
+  ],
+  "categories": [
+    {
+      "key": "info",
+      "name": "INFORMATION",
+      "permissions": [
+        { "role": "@everyone", "allow": ["ViewChannel", "ReadMessageHistory"], "deny": ["SendMessages"] },
+        { "role": "team", "allow": ["SendMessages", "ManageMessages"] }
+      ],
+      "channels": [
+        { "key": "rules", "name": "rules", "type": "text", "topic": "Community guidelines." },
+        { "key": "announcements", "name": "changelog", "type": "announcement", "topic": "Release notes and product announcements." },
+        { "key": "roles", "name": "roles", "type": "text", "topic": "Self-assignable update pings and beta access." }
+      ]
+    },
+    {
+      "key": "product",
+      "name": "PRODUCT",
+      "permissions": [
+        { "role": "@everyone", "allow": ["ViewChannel", "ReadMessageHistory"], "deny": ["SendMessages"] },
+        { "role": "member", "allow": ["SendMessages", "AddReactions", "CreatePublicThreads", "SendMessagesInThreads"] }
+      ],
+      "channels": [
+        { "key": "general", "name": "general", "type": "text", "topic": "General product chat and workflows." },
+        { "key": "support-desk", "name": "support", "type": "text", "topic": "Open a private support thread with our team." },
+        {
+          "key": "feature-requests",
+          "name": "feature-requests",
+          "type": "forum",
+          "topic": "Vote on and propose product improvements.",
+          "forumTags": [
+            { "name": "Idea" },
+            { "name": "Bug" },
+            { "name": "Shipped", "moderated": true }
+          ]
+        },
+        { "key": "town-hall", "name": "Product Office Hours", "type": "stage" }
+      ]
+    },
+    {
+      "key": "beta-area",
+      "name": "BETA PROGRAM",
+      "permissions": [
+        { "role": "@everyone", "deny": ["ViewChannel"] },
+        { "role": "beta", "allow": ["ViewChannel", "SendMessages", "ReadMessageHistory"] },
+        { "role": "team", "allow": ["ViewChannel", "SendMessages", "ManageMessages"] }
+      ],
+      "channels": [
+        { "key": "beta-chat", "name": "beta-feedback", "type": "text", "topic": "Early-access features and feedback." }
+      ]
+    },
+    {
+      "key": "staff",
+      "name": "STAFF",
+      "permissions": [
+        { "role": "@everyone", "deny": ["ViewChannel"] },
+        { "role": "support", "allow": ["ViewChannel", "SendMessages", "ReadMessageHistory"] }
+      ],
+      "channels": [
+        { "key": "beta-applications", "name": "beta-applications", "type": "text", "topic": "Incoming beta access applications." },
+        { "key": "mod-log", "name": "mod-log", "type": "text", "topic": "Support and moderation audit logs." }
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "key": "rules-panel",
+      "channelKey": "rules",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Welcome to {{brand.name}}",
+          "description": "Be respectful, never share API keys or passwords publicly, and open a ticket in {{#support-desk}} for account issues.",
+          "color": "accent"
+        }
+      ],
+      "components": [
+        { "type": "rules_accept", "label": "Accept Rules", "emoji": "✅", "style": "success" }
+      ]
+    },
+    {
+      "key": "roles-and-beta",
+      "channelKey": "roles",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Updates & Beta Program",
+          "description": "Subscribe to changelog pings or apply for early access to upcoming features.",
+          "color": "secondary"
+        }
+      ],
+      "components": [
+        { "type": "role_buttons", "roleKeys": ["changelog-ping"], "style": "primary" },
+        {
+          "type": "application_form",
+          "label": "Apply for Beta Access",
+          "emoji": "🧪",
+          "style": "success",
+          "modalTitle": "Beta Program Application",
+          "reviewChannelKey": "beta-applications",
+          "grantRoleKey": "beta",
+          "fields": [
+            { "key": "use_case", "label": "How do you use Example SaaS?", "style": "paragraph", "required": true },
+            { "key": "workspace", "label": "Workspace / Account Email", "style": "short", "required": false }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "support-panel",
+      "channelKey": "support-desk",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Need Help?",
+          "description": "Click below to open a support thread with our team.",
+          "color": "accent"
+        }
+      ],
+      "components": [
+        { "type": "support_ticket", "label": "Open Support Thread", "emoji": "🎫", "style": "primary" }
+      ]
+    }
+  ],
+  "autoMod": [
+    {
+      "key": "mention-spam",
+      "name": "Block Mention Spam",
+      "trigger": { "type": "mention_spam", "limit": 5 },
+      "exemptRoleKeys": ["team", "support"],
+      "actions": [
+        { "type": "block_message", "customMessage": "Too many mentions in a single message." },
+        { "type": "alert", "channelKey": "mod-log" }
+      ]
+    }
+  ],
+  "emojis": [],
+  "stickers": [],
+  "bot": {
+    "staffRoleKeys": ["team", "support"],
+    "adminRoleKeys": ["team"],
+    "modLogChannelKey": "mod-log",
+    "support": { "channelKey": "support-desk", "staffRoleKeys": ["team", "support"] },
+    "catalogCommand": { "name": "product", "description": "Explore product features and links" },
+    "feedback": { "enabled": true, "defaultChannelKey": "feature-requests" },
+    "logging": { "memberJoinLeave": true, "messageDelete": false, "messageEdit": false, "modActions": true }
+  }
+}

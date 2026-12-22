@@ -55,7 +55,7 @@ OrderedBy is built for **agent-led Discord infrastructure and operations** — d
 
 ---
 
-## v0.6 — Shared State Backends, Blueprint Composition & Fleet Runtime *(Planned)*
+## v0.6 — Shared State Backends, Blueprint Composition & Fleet Runtime *(Shipped)*
 - **Pluggable Remote State Backends (`ORDEREDBY_STATE_URI`)**
   - Local JSON files (default) plus S3-compatible object storage (`s3://bucket/prefix/guildId.json` for AWS S3, Cloudflare R2, Fly Tigris) via native SigV4 HTTP (zero extra runtime dependencies).
 - **Blueprint Composition (`extends`)**

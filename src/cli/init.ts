@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const INIT_TEMPLATES = ["minimal", "studio"] as const;
+export const INIT_TEMPLATES = ["minimal", "studio", "oss", "saas", "creator"] as const;
 export type InitTemplate = (typeof INIT_TEMPLATES)[number];
 
 export const DEPLOY_TARGETS = [
@@ -148,11 +148,14 @@ export function initProject(options: InitOptions): InitResult {
   const packageRoot = getPackageRoot();
   const absTargetDir = path.resolve(options.targetDir);
 
-  const templateRel =
-    options.template === "studio"
-      ? path.join("configs", "studio-example", "blueprint.json")
-      : path.join("configs", "example", "blueprint.json");
-  const templatePath = path.join(packageRoot, templateRel);
+  const templateRelMap: Record<InitTemplate, string> = {
+    minimal: path.join("configs", "example", "blueprint.json"),
+    studio: path.join("configs", "studio-example", "blueprint.json"),
+    oss: path.join("configs", "oss-example", "blueprint.json"),
+    saas: path.join("configs", "saas-example", "blueprint.json"),
+    creator: path.join("configs", "creator-example", "blueprint.json"),
+  };
+  const templatePath = path.join(packageRoot, templateRelMap[options.template]);
   if (!existsSync(templatePath)) {
     throw new Error(`Starter blueprint template not found at ${templatePath}`);
   }

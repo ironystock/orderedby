@@ -1,0 +1,221 @@
+{
+  "$schema": "../../blueprint.schema.json",
+  "schemaVersion": "1",
+  "id": "oss-project",
+  "brand": {
+    "name": "Example OSS Project",
+    "tagline": "Open-source community, contributors, and release discussions.",
+    "accentColor": "#238636",
+    "secondaryColor": "#58A6FF",
+    "successColor": "#3FB950",
+    "dangerColor": "#F85149",
+    "footerText": "Open Source · Powered by OrderedBy",
+    "website": "https://example.org/",
+    "links": [
+      { "label": "GitHub", "url": "https://github.com/example/project", "description": "Source code & issues" },
+      { "label": "Docs", "url": "https://example.org/docs", "description": "Documentation & guides" }
+    ],
+    "projects": [
+      {
+        "key": "core",
+        "name": "Core Library",
+        "status": "Active",
+        "summary": "Core open-source engine and CLI.",
+        "url": "https://github.com/example/project",
+        "channelKey": "help-forum",
+        "feedbackChannelKey": "rfcs"
+      }
+    ]
+  },
+  "server": {
+    "name": "Example OSS Community",
+    "description": "Official open-source community for contributors and users.",
+    "verificationLevel": "low",
+    "defaultMessageNotifications": "only_mentions",
+    "explicitContentFilter": "all_members",
+    "rulesChannelKey": "rules",
+    "publicUpdatesChannelKey": "mod-log"
+  },
+  "roles": [
+    {
+      "key": "maintainer",
+      "name": "Maintainer",
+      "color": "#F85149",
+      "hoist": true,
+      "mentionable": true,
+      "permissions": ["Administrator"],
+      "category": "staff"
+    },
+    {
+      "key": "triage",
+      "name": "Triage",
+      "color": "#D29922",
+      "hoist": true,
+      "mentionable": true,
+      "permissions": ["ManageMessages", "ManageThreads", "ModerateMembers"],
+      "category": "staff"
+    },
+    {
+      "key": "contributor",
+      "name": "Contributor",
+      "color": "#3FB950",
+      "hoist": true,
+      "mentionable": false,
+      "permissions": [],
+      "category": "access"
+    },
+    {
+      "key": "releases-ping",
+      "name": "Release Pings",
+      "color": "#58A6FF",
+      "selfAssignable": true,
+      "description": "Get pinged on new releases",
+      "emoji": "📦",
+      "category": "ping"
+    },
+    {
+      "key": "rfc-ping",
+      "name": "RFC Pings",
+      "color": "#A371F7",
+      "selfAssignable": true,
+      "description": "Get pinged on new design proposals",
+      "emoji": "📝",
+      "category": "ping"
+    },
+    {
+      "key": "member",
+      "name": "Community Member",
+      "color": "#8B949E",
+      "permissions": ["ViewChannel", "SendMessages", "AddReactions", "ReadMessageHistory", "CreatePublicThreads"],
+      "category": "member",
+      "assignOnRulesAccept": true
+    }
+  ],
+  "categories": [
+    {
+      "key": "start",
+      "name": "START HERE",
+      "permissions": [
+        { "role": "@everyone", "allow": ["ViewChannel", "ReadMessageHistory"], "deny": ["SendMessages"] },
+        { "role": "maintainer", "allow": ["SendMessages", "ManageMessages"] }
+      ],
+      "channels": [
+        { "key": "rules", "name": "rules", "type": "text", "topic": "Code of Conduct and server rules." },
+        { "key": "announcements", "name": "announcements", "type": "announcement", "topic": "Releases and project announcements." },
+        { "key": "roles", "name": "roles", "type": "text", "topic": "Opt-in release and RFC notifications." }
+      ]
+    },
+    {
+      "key": "community",
+      "name": "COMMUNITY",
+      "permissions": [
+        { "role": "@everyone", "allow": ["ViewChannel", "ReadMessageHistory"], "deny": ["SendMessages"] },
+        { "role": "member", "allow": ["SendMessages", "AddReactions", "CreatePublicThreads", "SendMessagesInThreads"] }
+      ],
+      "channels": [
+        { "key": "general", "name": "general", "type": "text", "topic": "General discussion and introductions." },
+        { "key": "showcase", "name": "showcase", "type": "text", "topic": "Share what you built with the project." },
+        {
+          "key": "help-forum",
+          "name": "help",
+          "type": "forum",
+          "topic": "Ask questions and troubleshoot issues.",
+          "forumTags": [
+            { "name": "Question" },
+            { "name": "Bug" },
+            { "name": "Solved", "moderated": true }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "contributing",
+      "name": "CONTRIBUTING",
+      "permissions": [
+        { "role": "@everyone", "allow": ["ViewChannel", "ReadMessageHistory"], "deny": ["SendMessages"] },
+        { "role": "member", "allow": ["SendMessages", "AddReactions", "CreatePublicThreads", "SendMessagesInThreads"] }
+      ],
+      "channels": [
+        { "key": "contributors", "name": "contributors", "type": "text", "topic": "PR coordination, good first issues, and dev chat." },
+        {
+          "key": "rfcs",
+          "name": "rfcs",
+          "type": "forum",
+          "topic": "Architecture proposals and feature RFCs.",
+          "forumTags": [
+            { "name": "Idea" },
+            { "name": "RFC" },
+            { "name": "Accepted", "moderated": true }
+          ]
+        },
+        { "key": "office-hours", "name": "Maintainer Office Hours", "type": "stage" }
+      ]
+    },
+    {
+      "key": "maintainers",
+      "name": "MAINTAINERS",
+      "permissions": [
+        { "role": "@everyone", "deny": ["ViewChannel"] },
+        { "role": "triage", "allow": ["ViewChannel", "SendMessages", "ReadMessageHistory"] }
+      ],
+      "channels": [
+        { "key": "triage-chat", "name": "triage-chat", "type": "text", "topic": "Private maintainer and triage coordination." },
+        { "key": "mod-log", "name": "mod-log", "type": "text", "topic": "Moderation and audit logs." }
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "key": "rules-panel",
+      "channelKey": "rules",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Welcome to {{brand.name}}",
+          "description": "Follow our Code of Conduct, keep discussions constructive, and search {{#help-forum}} before opening duplicate questions.",
+          "color": "accent"
+        }
+      ],
+      "components": [
+        { "type": "rules_accept", "label": "Agree to Code of Conduct", "emoji": "✅", "style": "success" }
+      ]
+    },
+    {
+      "key": "roles-panel",
+      "channelKey": "roles",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Notification Roles",
+          "description": "Choose which project updates you want to be pinged for.",
+          "color": "secondary"
+        }
+      ],
+      "components": [
+        { "type": "role_buttons", "roleKeys": ["releases-ping", "rfc-ping"], "style": "primary" }
+      ]
+    }
+  ],
+  "autoMod": [
+    {
+      "key": "block-invites",
+      "name": "Block Unsolicited Invites",
+      "trigger": { "type": "keyword", "keywords": ["discord.gg/*", "discord.com/invite/*"] },
+      "exemptRoleKeys": ["maintainer", "triage"],
+      "actions": [
+        { "type": "block_message", "customMessage": "Please don't post external Discord invites here." },
+        { "type": "alert", "channelKey": "mod-log" }
+      ]
+    }
+  ],
+  "emojis": [],
+  "stickers": [],
+  "bot": {
+    "staffRoleKeys": ["maintainer", "triage"],
+    "adminRoleKeys": ["maintainer"],
+    "modLogChannelKey": "mod-log",
+    "catalogCommand": { "name": "packages", "description": "Browse open-source packages and docs" },
+    "feedback": { "enabled": true, "defaultChannelKey": "rfcs" },
+    "logging": { "memberJoinLeave": true, "messageDelete": false, "messageEdit": false, "modActions": true }
+  }
+}

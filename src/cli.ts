@@ -7,6 +7,7 @@ import {
   createDiscordClient,
   registerGuildCommands,
   startBot,
+  startFleetBot,
 } from "./bot/client.js";
 import { postAnnouncement } from "./cli/announce.js";
 import {
@@ -21,7 +22,7 @@ import {
   formatInitResult,
   initProject,
 } from "./cli/init.js";
-import { DEFAULT_FLEET_MANIFEST } from "./fleet/manifest.js";
+import { DEFAULT_FLEET_MANIFEST, loadFleetManifest, resolveFleetGuild } from "./fleet/manifest.js";
 import {
   formatFleetDoctorReport,
   formatFleetPlanReport,
@@ -37,6 +38,7 @@ import { formatPlan } from "./reconciler/helpers.js";
 import { formatGuildInspection, inspectGuild } from "./reconciler/inspector.js";
 import type { GuildBlueprint } from "./schema/blueprint.js";
 import { loadAndValidateBlueprint } from "./schema/validate.js";
+import { createStateBackend } from "./state/backend.js";
 import { defaultStatePath, loadGuildState, saveGuildState } from "./state/store.js";
 
 const DEFAULT_BLUEPRINT = "configs/example/blueprint.json";
@@ -124,9 +126,10 @@ Options:
   --only <k1,k2>             (fleet) Comma-separated fleet guild keys to include
   --read-only                (mcp) Expose only read-only MCP tools (disable guild_apply & commands_register)
   --blueprint <path>         (mcp) Default blueprint path for MCP tool calls
-  --fleet <path>             (mcp) Default fleet manifest path for MCP tool calls
+  --fleet <path>             (mcp, bot) Fleet manifest path (for multi-guild single-process bot or MCP default)
   --guild <id>               Override DISCORD_GUILD_ID
-  --state <path>             Override state file path (default: state/<guildId>.json)
+  --state <path>             Override local state file path (default: state/<guildId>.json)
+  --state-uri <uri>          Remote or local state URI (e.g. s3://bucket/prefix/guild.json)
   --prune                    Include deletion of tracked resources removed from blueprint
   --exit-code                (plan, fleet plan) Exit 0 when clean, 2 when drift is detected, 1 on error
   --write-state              (export) Also write a matching state/<guildId>.json to adopt the live server
@@ -151,7 +154,8 @@ Environment (.env):
   DISCORD_GUILD_ID           Target Discord Server ID
   ORDEREDBY_BLUEPRINT        Default blueprint path (default: ${DEFAULT_BLUEPRINT})
   ORDEREDBY_FLEET_MANIFEST   Default fleet manifest path (default: ${DEFAULT_FLEET_MANIFEST})
-  ORDEREDBY_STATE_FILE       Optional state file path override (default: state/<guildId>.json)
+  ORDEREDBY_STATE_FILE       Optional local state file path override (default: state/<guildId>.json)
+  ORDEREDBY_STATE_URI        Optional remote/local state URI (e.g. s3://bucket/path/state.json)
 `.trim());
 }
 
@@ -478,6 +482,70 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (parsed.command === "bot" && parsed.flags.fleet) {
+    const manifestPath =
+      typeof parsed.flags.fleet === "string"
+        ? parsed.flags.fleet
+        : process.env.ORDEREDBY_FLEET_MANIFEST ?? DEFAULT_FLEET_MANIFEST;
+    const only =
+      typeof parsed.flags.only === "string"
+        ? parsed.flags.only
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : undefined;
+    const onlySet = only && only.length > 0 ? new Set(only) : null;
+
+    const loaded = loadFleetManifest(manifestPath);
+    const runtimes = [];
+    let sharedToken: string | undefined;
+
+    for (const entry of loaded.manifest.guilds) {
+      if (!entry.enabled || (onlySet && !onlySet.has(entry.key))) continue;
+      const resolved = resolveFleetGuild(entry, loaded.baseDir);
+      if (!resolved.token) {
+        throw new Error(`Missing bot token for fleet guild "${resolved.key}"`);
+      }
+      if (!resolved.guildId) {
+        throw new Error(`Missing guildId for fleet guild "${resolved.key}"`);
+      }
+      if (!sharedToken) {
+        sharedToken = resolved.token;
+      } else if (sharedToken !== resolved.token) {
+        throw new Error(
+          `Single-process fleet bot requires all selected guilds to share one DISCORD_TOKEN (mismatch on "${resolved.key}").`,
+        );
+      }
+      const { blueprint: gBlueprint, baseDir: gBaseDir } = loadBlueprintOrExit(
+        resolved.blueprintPath,
+      );
+      const gStatePath = resolved.statePath ?? defaultStatePath(resolved.guildId);
+      const gState = loadGuildState(gStatePath, resolved.guildId, gBlueprint.id);
+      runtimes.push({
+        guildId: resolved.guildId,
+        clientId: resolved.clientId,
+        ctx: {
+          blueprint: gBlueprint,
+          baseDir: gBaseDir,
+          state: gState,
+          statePath: gStatePath,
+        },
+      });
+    }
+
+    if (!sharedToken || runtimes.length === 0) {
+      throw new Error(`No enabled guilds selected in fleet manifest ${manifestPath}`);
+    }
+
+    await startFleetBot(
+      sharedToken,
+      loaded.manifest.name,
+      runtimes,
+      Boolean(parsed.flags["sync-commands"]),
+    );
+    return;
+  }
+
   const bpPath = resolveBlueprintPath(parsed);
   const { blueprint, baseDir } = loadBlueprintOrExit(bpPath);
 
@@ -498,7 +566,20 @@ async function main(): Promise<void> {
       : (process.env.ORDEREDBY_STATE_FILE ?? process.env.GUILD_STATE_FILE)
         ? path.resolve((process.env.ORDEREDBY_STATE_FILE ?? process.env.GUILD_STATE_FILE)!)
         : defaultStatePath(guildId);
-  const state = loadGuildState(statePath, guildId, blueprint.id);
+
+  const stateUri =
+    typeof parsed.flags["state-uri"] === "string"
+      ? parsed.flags["state-uri"]
+      : process.env.ORDEREDBY_STATE_URI;
+  const remoteBackend =
+    stateUri && stateUri.startsWith("s3://") ? createStateBackend(stateUri) : null;
+
+  const state = remoteBackend
+    ? (await remoteBackend.load(guildId, blueprint.id)).state
+    : loadGuildState(statePath, guildId, blueprint.id);
+  if (remoteBackend) {
+    saveGuildState(statePath, state);
+  }
 
   if (parsed.command === "plan") {
     const plan = await withGuild(token, guildId, blueprint, (guild) =>
@@ -565,8 +646,12 @@ async function main(): Promise<void> {
       }),
     );
 
+    if (remoteBackend) {
+      await remoteBackend.save(state);
+    }
+
     console.log(
-      `Applied ${report.applied.length} change(s) to guild ${guildId} (state saved to ${statePath})`,
+      `Applied ${report.applied.length} change(s) to guild ${guildId} (state saved to ${remoteBackend ? remoteBackend.uri : statePath})`,
     );
     for (const line of report.applied) console.log(`  ${line}`);
     for (const warn of report.warnings) console.warn(`  ! ${warn}`);

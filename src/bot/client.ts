@@ -9,7 +9,7 @@ import {
 import type { GuildBlueprint } from "../schema/blueprint.js";
 import { buildSlashCommands } from "./commands.js";
 import type { BotContext } from "./context.js";
-import { registerBotEvents } from "./events.js";
+import { registerBotEvents, registerFleetBotEvents } from "./events.js";
 
 export function createDiscordClient(blueprint: GuildBlueprint, forBotRuntime: boolean): Client {
   const intents: GatewayIntentBits[] = [GatewayIntentBits.Guilds];
@@ -40,6 +40,86 @@ export async function registerGuildCommands(
     body: commands,
   });
   return commands.length;
+}
+
+export function createFleetDiscordClient(blueprints: GuildBlueprint[]): Client {
+  const intents: GatewayIntentBits[] = [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildModeration,
+    GatewayIntentBits.GuildMessages,
+  ];
+
+  const needsMessageContent = blueprints.some(
+    (bp) => bp.bot.logging.messageDelete || bp.bot.logging.messageEdit,
+  );
+  if (needsMessageContent) {
+    intents.push(GatewayIntentBits.MessageContent);
+  }
+
+  return new Client({ intents });
+}
+
+export interface FleetBotGuildRuntime {
+  guildId: string;
+  clientId?: string;
+  ctx: BotContext;
+}
+
+export async function startFleetBot(
+  token: string,
+  fleetName: string,
+  guilds: FleetBotGuildRuntime[],
+  syncCommandsOnStart: boolean,
+): Promise<void> {
+  if (guilds.length === 0) {
+    throw new Error("Cannot start fleet bot with zero enabled guilds.");
+  }
+
+  if (syncCommandsOnStart) {
+    for (const g of guilds) {
+      if (g.clientId) {
+        const count = await registerGuildCommands(token, g.clientId, g.guildId, g.ctx.blueprint);
+        console.log(
+          `[fleet-bot] Registered ${count} slash command(s) for "${g.ctx.blueprint.id}" (guild ${g.guildId})`,
+        );
+      }
+    }
+  }
+
+  const contextsByGuildId = new Map<string, BotContext>(
+    guilds.map((g) => [g.guildId, g.ctx]),
+  );
+  const client = createFleetDiscordClient(guilds.map((g) => g.ctx.blueprint));
+  registerFleetBotEvents(client, contextsByGuildId);
+
+  client.once(Events.ClientReady, async (readyClient) => {
+    console.log(
+      `[fleet-bot] Online as ${readyClient.user.tag} — managing ${guilds.length} guild(s) for "${fleetName}"`,
+    );
+    readyClient.user.setActivity(fleetName, {
+      type: ActivityType.Watching,
+    });
+
+    for (const g of guilds) {
+      const guild = await readyClient.guilds.fetch(g.guildId).catch(() => null);
+      if (guild) {
+        await Promise.all([guild.roles.fetch(), guild.channels.fetch()]);
+      } else {
+        console.warn(`[fleet-bot] Warning: Bot is not in guild ${g.guildId} (${g.ctx.blueprint.id})`);
+      }
+    }
+  });
+
+  const shutdown = async (signal: string) => {
+    console.log(`\n[fleet-bot] Received ${signal}, shutting down...`);
+    client.destroy();
+    process.exit(0);
+  };
+  process.once("SIGINT", () => void shutdown("SIGINT"));
+  process.once("SIGTERM", () => void shutdown("SIGTERM"));
+
+  await client.login(token);
 }
 
 export async function startBot(

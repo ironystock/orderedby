@@ -19,8 +19,16 @@ import {
   handleSelectMenuInteraction,
 } from "./interactions.js";
 
-export function registerBotEvents(client: Client, ctx: BotContext): void {
+export function registerFleetBotEvents(
+  client: Client,
+  contextsByGuildId: Map<string, BotContext>,
+): void {
+  const resolveCtx = (guildId: string | null | undefined): BotContext | undefined =>
+    guildId ? contextsByGuildId.get(guildId) : undefined;
+
   client.on(Events.InteractionCreate, async (interaction) => {
+    const ctx = resolveCtx(interaction.guildId);
+    if (!ctx) return;
     try {
       if (interaction.isChatInputCommand()) {
         await handleSlashCommand(interaction, ctx);
@@ -32,7 +40,7 @@ export function registerBotEvents(client: Client, ctx: BotContext): void {
         await handleModalSubmitInteraction(interaction, ctx);
       }
     } catch (err) {
-      console.error("[interaction] Unhandled error:", err);
+      console.error(`[interaction:${ctx.blueprint.id}] Unhandled error:`, err);
       const message = "Something went wrong handling that interaction. Check bot logs.";
       if (interaction.isRepliable()) {
         if (interaction.deferred || interaction.replied) {
@@ -45,20 +53,19 @@ export function registerBotEvents(client: Client, ctx: BotContext): void {
   });
 
   client.on(Events.GuildMemberAdd, async (member) => {
-    if (member.guild.id !== ctx.state.guildId) return;
+    const ctx = resolveCtx(member.guild.id);
+    if (!ctx) return;
 
-    // 1. Auto-assign join roles
     const joinRoles = ctx.blueprint.roles.filter((r) => r.assignOnJoin);
     for (const spec of joinRoles) {
       const roleId = resolveRoleId(member.guild, ctx, spec.key);
       if (roleId) {
         await member.roles.add(roleId, "OrderedBy auto-role on join").catch((err) => {
-          console.warn(`[join] Could not assign ${spec.name}: ${String(err)}`);
+          console.warn(`[join:${ctx.blueprint.id}] Could not assign ${spec.name}: ${String(err)}`);
         });
       }
     }
 
-    // 2. Optional welcome channel message
     if (ctx.blueprint.bot.welcomeChannelKey && ctx.blueprint.bot.welcomeMessage) {
       const ch = resolveChannel(member.guild, ctx, ctx.blueprint.bot.welcomeChannelKey);
       if (ch?.isTextBased()) {
@@ -68,12 +75,11 @@ export function registerBotEvents(client: Client, ctx: BotContext): void {
         }).replace(/\{\{user\}\}/g, `<@${member.id}>`);
 
         await (ch as GuildTextBasedChannel).send({ content: text }).catch((err) => {
-          console.warn(`[welcome] Failed to send welcome message: ${String(err)}`);
+          console.warn(`[welcome:${ctx.blueprint.id}] Failed to send welcome message: ${String(err)}`);
         });
       }
     }
 
-    // 3. Mod-log join entry
     if (ctx.blueprint.bot.logging.memberJoinLeave) {
       await sendModLog(
         member.guild,
@@ -94,8 +100,8 @@ export function registerBotEvents(client: Client, ctx: BotContext): void {
   });
 
   client.on(Events.GuildMemberRemove, async (member) => {
-    if (member.guild.id !== ctx.state.guildId) return;
-    if (!ctx.blueprint.bot.logging.memberJoinLeave) return;
+    const ctx = resolveCtx(member.guild.id);
+    if (!ctx || !ctx.blueprint.bot.logging.memberJoinLeave) return;
 
     await sendModLog(
       member.guild,
@@ -108,13 +114,17 @@ export function registerBotEvents(client: Client, ctx: BotContext): void {
     );
   });
 
-  if (ctx.blueprint.bot.logging.messageDelete) {
+  const anyMsgDelete = [...contextsByGuildId.values()].some(
+    (c) => c.blueprint.bot.logging.messageDelete,
+  );
+  if (anyMsgDelete) {
     client.on(Events.MessageDelete, async (message) => {
-      if (!message.guild || message.guild.id !== ctx.state.guildId) return;
+      const ctx = resolveCtx(message.guild?.id);
+      if (!ctx || !ctx.blueprint.bot.logging.messageDelete) return;
       if (message.author?.bot) return;
 
       await sendModLog(
-        message.guild,
+        message.guild!,
         ctx,
         new EmbedBuilder()
           .setColor(resolveBrandColor("danger", ctx.blueprint))
@@ -129,10 +139,14 @@ export function registerBotEvents(client: Client, ctx: BotContext): void {
     });
   }
 
-  if (ctx.blueprint.bot.logging.messageEdit) {
+  const anyMsgEdit = [...contextsByGuildId.values()].some(
+    (c) => c.blueprint.bot.logging.messageEdit,
+  );
+  if (anyMsgEdit) {
     client.on(Events.MessageUpdate, async (oldMessage, newMessage) => {
       const guild = newMessage.guild ?? oldMessage.guild;
-      if (!guild || guild.id !== ctx.state.guildId) return;
+      const ctx = resolveCtx(guild?.id);
+      if (!ctx || !ctx.blueprint.bot.logging.messageEdit) return;
       const author = newMessage.author ?? oldMessage.author;
       if (author?.bot) return;
 
@@ -141,7 +155,7 @@ export function registerBotEvents(client: Client, ctx: BotContext): void {
       if (before === after) return;
 
       await sendModLog(
-        guild,
+        guild!,
         ctx,
         new EmbedBuilder()
           .setColor(resolveBrandColor("secondary", ctx.blueprint))
@@ -156,4 +170,8 @@ export function registerBotEvents(client: Client, ctx: BotContext): void {
       );
     });
   }
+}
+
+export function registerBotEvents(client: Client, ctx: BotContext): void {
+  registerFleetBotEvents(client, new Map([[ctx.state.guildId, ctx]]));
 }
