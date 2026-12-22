@@ -27,10 +27,20 @@ OrderedBy is built for **agent-led Discord infrastructure and operations** — d
 
 ---
 
-## v0.3 — Local MCP Server & Live Inspection *(Next)*
+## v0.3 — Local MCP Server, Live Inspection & Fleet Helpers *(Shipped)*
 - **Local stdio MCP server (`orderedby mcp`)**
-  - Thin wrapper around the existing schema/reconciler engine so non-shell clients (e.g. Claude Desktop) and secret-isolated agent setups can call structured tools without reading `.env`.
-  - Read-only tools: `blueprint_validate`, `guild_doctor`, `guild_plan`, `guild_export`, `guild_inspect`.
-  - Explicit mutating tools: `guild_apply`, `commands_register`.
-- **Multi-guild & fleet helpers**
-  - Optional workspace manifest for running `validate` / `plan` across multiple project `discord/` folders from one command.
+  - Zero-extra-dependency stdio JSON-RPC 2.0 MCP server wrapping the schema, reconciler, inspector, and fleet engine so non-shell clients (e.g. Claude Desktop) and secret-isolated agent setups can operate without reading `.env`.
+  - Read-only tools: `blueprint_validate`, `guild_doctor`, `guild_plan`, `guild_export`, `guild_inspect`, `fleet_validate`, `fleet_plan`.
+  - Explicit mutating tools: `guild_apply`, `commands_register` (disabled when launched with `--read-only`).
+  - Automatic secret redaction so `DISCORD_TOKEN` is never reflected in MCP responses or errors.
+- **Live guild inspection (`orderedby inspect` / `guild_inspect`)**
+  - Structured snapshot of live roles, role hierarchy, categories, channels, AutoMod rules, emojis, Community/Boost status, and tracked panel state.
+- **Multi-guild & fleet helpers (`orderedby fleet`)**
+  - Declarative `orderedby.fleet.json` workspace manifest (`configs/fleet.example.json`) supporting per-guild blueprints, env files, env var overrides, `--only` filtering, and aggregated `fleet validate`, `fleet doctor`, and `fleet plan` reports.
+
+---
+
+## Future Ideas (v0.4+)
+- Optional webhook/GitHub Actions drift alerts (`orderedby plan --exit-code` / scheduled drift checks).
+- Richer Discord components (onboarding prompts, welcome screen, scheduled events, stage channels).
+- Optional remote state backend adapters (S3 / R2 / Git-encrypted state) for multi-operator teams.

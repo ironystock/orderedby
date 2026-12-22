@@ -62,7 +62,23 @@ npx orderedby validate ./discord/snapshot.json --json
 
 Review and merge desired changes from `snapshot.json` back into `blueprint.json`.
 
-## 5. Debugging Drift & Bot Interactions
+## 5. Inspecting Live State & Multi-Guild Fleets
+
+To inspect live roles, hierarchy, channels, AutoMod rules, emojis, and tracked panel status without mutating anything:
+
+```bash
+npx orderedby inspect --json
+```
+
+When managing multiple project servers from a workspace manifest (`orderedby.fleet.json`):
+
+```bash
+npx orderedby fleet validate orderedby.fleet.json --json
+npx orderedby fleet doctor orderedby.fleet.json --json
+npx orderedby fleet plan orderedby.fleet.json --json
+```
+
+## 6. Debugging Drift & Bot Interactions
 
 Run diagnostics first:
 
@@ -77,7 +93,7 @@ Common failure modes:
 - **Banner skipped / public support threads instead of private**: Server is below Boost Level 2 (`BANNER` feature). Expected graceful fallback.
 - **Slash command not appearing**: Run `npx orderedby register-commands ./discord/blueprint.json` and ensure `DISCORD_CLIENT_ID` matches the bot application.
 
-## 6. Guardrails
+## 7. Guardrails
 
 - **Never commit or echo** `.env` or `state/*.json`.
 - **Always run `plan` before `apply`**, especially before any `--prune` run or server profile/permission change.

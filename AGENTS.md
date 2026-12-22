@@ -15,6 +15,8 @@ If you are a coding agent asked to set up, customize, reconcile, or deploy a Dis
   - `configs/studio-example/blueprint.json` — full-featured template (announcements, forums with tags, gated playtest category, support ticket threads, voice, AutoMod, custom `/games` catalog command).
 - **Modular Skills (`skills/`)**: Portable `SKILL.md` skills (`orderedby-build`, `orderedby-manage`, `orderedby-deploy`) for Claude Code, Codex, Antigravity, Cursor, and other agent harnesses.
 - **Deploy templates (`deploy/`)**: Ready-to-use single-worker configs for Fly.io, Docker Compose, Railway, Render, and Linux `systemd`.
+- **Local MCP server (`orderedby mcp`)**: Stdio JSON-RPC 2.0 MCP server exposing `blueprint_validate`, `guild_doctor`, `guild_plan`, `guild_inspect`, `guild_export`, `fleet_validate`, `fleet_plan`, plus explicit mutating tools `guild_apply` and `commands_register` (supports `--read-only`).
+- **Multi-guild fleet manifest (`orderedby.fleet.json` / `configs/fleet.example.json`)**: Run `fleet validate|doctor|plan` across multiple project `discord/` folders from one command.
 - **State file (`state/<guildId>.json` or `ORDEREDBY_STATE_FILE`)**: Atomic map from symbolic blueprint keys to live Discord snowflake IDs and SHA-256 panel hashes. Never commit `state/*.json` or `.env`.
 
 ---
@@ -53,6 +55,9 @@ Always run preflight checks and preview before applying:
 ```bash
 # 0. Preflight check (token, Server Members Intent, bot permissions, role hierarchy, Community, Boost, state)
 npm run doctor -- <path/to/blueprint.json> --json
+
+# 0b. Optional live inspection of current roles, channels, AutoMod, emojis & tracked panels
+npm run inspect -- --json
 
 # 1. Dry-run diff (supports --json and --all)
 npm run plan -- <path/to/blueprint.json>

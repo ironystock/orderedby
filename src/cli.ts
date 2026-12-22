@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import "dotenv/config";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Events, type Guild } from "discord.js";
 import {
@@ -20,9 +20,20 @@ import {
   formatInitResult,
   initProject,
 } from "./cli/init.js";
+import { DEFAULT_FLEET_MANIFEST } from "./fleet/manifest.js";
+import {
+  formatFleetDoctorReport,
+  formatFleetPlanReport,
+  formatFleetValidateReport,
+  runFleetDoctor,
+  runFleetPlan,
+  runFleetValidate,
+} from "./fleet/runner.js";
+import { OrderedByMcpServer } from "./mcp/server.js";
 import { applyGuild, planGuild } from "./reconciler/engine.js";
 import { exportGuildToBlueprint } from "./reconciler/exporter.js";
 import { formatPlan } from "./reconciler/helpers.js";
+import { formatGuildInspection, inspectGuild } from "./reconciler/inspector.js";
 import type { GuildBlueprint } from "./schema/blueprint.js";
 import { loadAndValidateBlueprint } from "./schema/validate.js";
 import { defaultStatePath, loadGuildState } from "./state/store.js";
@@ -47,6 +58,7 @@ const BOOLEAN_FLAGS = new Set([
   "sync-commands",
   "force",
   "offline",
+  "read-only",
 ]);
 
 function parseArgs(argv: string[]): ParsedArgs {
@@ -88,9 +100,12 @@ Commands:
   init [dir]                 Scaffold a project-local discord/ folder (blueprint + deploy config)
   validate [path]            Validate a blueprint JSON file offline (no Discord token needed)
   doctor [path]              Preflight check: blueprint, token, intents, hierarchy, Community, Boost & state
+  inspect                    Inspect live Discord server roles, channels, AutoMod, emojis & tracked panels
   plan [path]                Dry-run diff of blueprint against the live Discord server
   apply [path]               Reconcile roles, channels, profile, AutoMod, emojis, and panels
   export [--out <file>]      Export a live Discord server into a blueprint JSON file
+  fleet <subcmd> [manifest]  Run validate, doctor, or plan across multiple guilds (orderedby.fleet.json)
+  mcp                        Start the local stdio MCP server for agent/desktop clients
   register-commands [path]   Register slash commands for the target guild
   bot [path]                 Run the live management bot (slash commands, panels, logging)
 
@@ -100,12 +115,16 @@ Options:
   --name <serverName>        (init) Customize brand/server name and blueprint id
   --app <appName>            (init) Customize app/service name in deploy config
   --force                    (init) Overwrite existing files in target directory
-  --offline                  (doctor) Run offline blueprint/env/state checks without connecting to Discord
+  --offline                  (doctor, fleet doctor) Run offline checks without connecting to Discord
+  --only <k1,k2>             (fleet) Comma-separated fleet guild keys to include
+  --read-only                (mcp) Expose only read-only MCP tools (disable guild_apply & commands_register)
+  --blueprint <path>         (mcp) Default blueprint path for MCP tool calls
+  --fleet <path>             (mcp) Default fleet manifest path for MCP tool calls
   --guild <id>               Override DISCORD_GUILD_ID
   --state <path>             Override state file path (default: state/<guildId>.json)
   --prune                    Include deletion of tracked resources removed from blueprint
   --all                      (plan) Show unchanged resources too
-  --json                     (init, validate, doctor, plan) Emit machine-readable JSON output
+  --json                     (init, validate, doctor, inspect, plan, fleet) Emit machine-readable JSON output
   --no-panels                (apply) Skip posting/updating managed message panels
   --no-profile               (apply) Skip server profile updates
   --no-automod               (apply) Skip AutoMod rules
@@ -118,6 +137,7 @@ Environment (.env):
   DISCORD_CLIENT_ID          Application Client ID (for slash commands)
   DISCORD_GUILD_ID           Target Discord Server ID
   ORDEREDBY_BLUEPRINT        Default blueprint path (default: ${DEFAULT_BLUEPRINT})
+  ORDEREDBY_FLEET_MANIFEST   Default fleet manifest path (default: ${DEFAULT_FLEET_MANIFEST})
   ORDEREDBY_STATE_FILE       Optional state file path override (default: state/<guildId>.json)
 `.trim());
 }
@@ -300,6 +320,104 @@ async function main(): Promise<void> {
     console.log(
       `  Server: ${blueprint.server.name} | Roles: ${blueprint.roles.length} | Categories: ${blueprint.categories.length} | Channels: ${channelCount} | Panels: ${blueprint.panels.length} | AutoMod: ${blueprint.autoMod.length} | Emojis: ${blueprint.emojis.length}`,
     );
+    return;
+  }
+
+  if (parsed.command === "mcp") {
+    const server = new OrderedByMcpServer({
+      readOnly: Boolean(parsed.flags["read-only"]),
+      defaultBlueprintPath:
+        typeof parsed.flags.blueprint === "string"
+          ? parsed.flags.blueprint
+          : undefined,
+      defaultFleetManifestPath:
+        typeof parsed.flags.fleet === "string"
+          ? parsed.flags.fleet
+          : undefined,
+    });
+    await server.serveStdio();
+    return;
+  }
+
+  if (parsed.command === "fleet") {
+    const subcommand = parsed.positionals[0] ?? "validate";
+    const manifestPath =
+      parsed.positionals[1] ??
+      process.env.ORDEREDBY_FLEET_MANIFEST ??
+      DEFAULT_FLEET_MANIFEST;
+    const only =
+      typeof parsed.flags.only === "string"
+        ? parsed.flags.only
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : undefined;
+
+    if (subcommand === "validate") {
+      const report = runFleetValidate(manifestPath, { only });
+      if (parsed.flags.json) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(formatFleetValidateReport(report));
+      }
+      if (!report.ok) process.exit(1);
+      return;
+    }
+
+    if (subcommand === "doctor") {
+      const report = await runFleetDoctor(manifestPath, {
+        only,
+        offline: Boolean(parsed.flags.offline),
+      });
+      if (parsed.flags.json) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(formatFleetDoctorReport(report));
+      }
+      if (!report.ok) process.exit(1);
+      return;
+    }
+
+    if (subcommand === "plan") {
+      const report = await runFleetPlan(manifestPath, {
+        only,
+        prune: Boolean(parsed.flags.prune),
+      });
+      if (parsed.flags.json) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(formatFleetPlanReport(report));
+      }
+      if (!report.ok) process.exit(1);
+      return;
+    }
+
+    throw new Error(
+      `Unknown fleet subcommand "${subcommand}". Expected: validate, doctor, or plan.`,
+    );
+  }
+
+  if (parsed.command === "inspect") {
+    const token = requireEnv("DISCORD_TOKEN");
+    const guildId = requireEnv("DISCORD_GUILD_ID", parsed.flags.guild);
+    const statePath =
+      typeof parsed.flags.state === "string"
+        ? path.resolve(parsed.flags.state)
+        : (process.env.ORDEREDBY_STATE_FILE ?? process.env.GUILD_STATE_FILE)
+          ? path.resolve((process.env.ORDEREDBY_STATE_FILE ?? process.env.GUILD_STATE_FILE)!)
+          : defaultStatePath(guildId);
+    const state = existsSync(statePath)
+      ? loadGuildState(statePath, guildId, "inspect")
+      : null;
+
+    const snapshot = await withGuild(token, guildId, null, (guild) =>
+      inspectGuild(guild, state),
+    );
+    if (parsed.flags.json) {
+      console.log(JSON.stringify(snapshot, null, 2));
+    } else {
+      console.log(formatGuildInspection(snapshot));
+    }
     return;
   }
 

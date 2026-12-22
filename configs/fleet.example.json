@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1",
+  "name": "Example Multi-Guild Fleet",
+  "guilds": [
+    {
+      "key": "community-starter",
+      "blueprint": "./example/blueprint.json",
+      "guildIdEnv": "COMMUNITY_DISCORD_GUILD_ID",
+      "tokenEnv": "DISCORD_TOKEN",
+      "clientIdEnv": "DISCORD_CLIENT_ID",
+      "enabled": true
+    },
+    {
+      "key": "studio-main",
+      "blueprint": "./studio-example/blueprint.json",
+      "guildIdEnv": "STUDIO_DISCORD_GUILD_ID",
+      "tokenEnv": "DISCORD_TOKEN",
+      "clientIdEnv": "DISCORD_CLIENT_ID",
+      "enabled": true
+    }
+  ]
+}

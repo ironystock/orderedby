@@ -4,7 +4,7 @@ Declarative Discord server scaffolder, idempotent reconciler, and live managemen
 
 Define your entire Discord server in a single version-controlled `blueprint.json` (roles, hierarchy, categories, text/announcement/forum/voice channels, permission overwrites, server profile, AutoMod rules, custom emojis, interactive panels, and bot commands), validate it offline, preview diffs with `plan`, apply idempotently with `apply`, and run the matching management bot as a single lightweight worker.
 
-> **Using a coding agent?** Point your agent at [`AGENTS.md`](./AGENTS.md), install the modular skills in [`skills/`](./skills/README.md) (`orderedby-build`, `orderedby-manage`, `orderedby-deploy`), and reference [`blueprint.schema.json`](./blueprint.schema.json). See [`ROADMAP.md`](./ROADMAP.md) for upcoming local MCP and fleet plans.
+> **Using a coding agent?** Point your agent at [`AGENTS.md`](./AGENTS.md), install the modular skills in [`skills/`](./skills/README.md) (`orderedby-build`, `orderedby-manage`, `orderedby-deploy`), or connect via the built-in local stdio MCP server (`npx orderedby mcp`). See [`ROADMAP.md`](./ROADMAP.md) for version history and future plans.
 
 ---
 
@@ -13,9 +13,11 @@ Define your entire Discord server in a single version-controlled `blueprint.json
 - **`src/schema/`** — Zod schema, JSON Schema generator (`blueprint.schema.json`), and offline referential/asset validator.
 - **`src/state/`** — Atomic per-guild state store (`state/<guildId>.json` or `ORDEREDBY_STATE_FILE`) mapping symbolic keys to live Discord snowflakes and SHA-256 panel hashes.
 - **`src/panels/`** — Branded embed + interactive component renderer with template interpolation (`{{#channelKey}}`, `{{@roleKey}}`, `{{brand.*}}`, `{{server.name}}`).
-- **`src/reconciler/`** — Idempotent Terraform-style `plan` / `apply` / `export` engine with graceful fallbacks when Community Mode or Boost Level 2 aren't enabled yet.
+- **`src/reconciler/`** — Idempotent Terraform-style `plan` / `apply` / `export` / `inspect` engine with graceful fallbacks when Community Mode or Boost Level 2 aren't enabled yet.
 - **`src/bot/`** — Live Discord gateway bot handling rules acceptance, self-assignable role pickers, support thread modals, welcome & join/leave logs, moderation slash commands, feedback routing, and in-Discord `/server status|plan|sync`.
 - **`src/cli/`** — Scaffolding (`init`) and preflight diagnostics (`doctor`) CLI modules.
+- **`src/fleet/`** — Multi-guild workspace manifest (`orderedby.fleet.json`) runner for fleet-wide `validate`, `doctor`, and `plan`.
+- **`src/mcp/`** — Zero-extra-dependency local stdio MCP server (`orderedby mcp`) exposing read-only and explicit mutating tools with secret redaction and `--read-only` mode.
 - **`deploy/`** — Single-worker deploy templates for [Fly.io, Docker Compose, Railway, Render, and Linux `systemd`](./deploy/README.md).
 - **`skills/`** — Portable [`SKILL.md`](./skills/README.md) agent skills (`orderedby-build`, `orderedby-manage`, `orderedby-deploy`).
 - **`configs/`** — Generic starter templates:
@@ -70,8 +72,19 @@ npm run init -- ./discord --target compose --template minimal --name "My Communi
 # Run offline preflight checks in CI (blueprint + env + state readability)
 npm run doctor -- configs/example/blueprint.json --offline --json
 
+# Inspect live Discord server roles, channels, AutoMod, emojis, and tracked panels
+npm run inspect -- --json
+
 # Export an existing Discord server into a schema-valid blueprint JSON
 npm run export -- --out configs/snapshot.json
+
+# Validate, doctor, or plan across multiple servers from an orderedby.fleet.json manifest
+npm run fleet -- validate configs/fleet.example.json
+npm run fleet -- doctor configs/fleet.example.json --offline
+npm run fleet -- plan orderedby.fleet.json --only studio-main
+
+# Start the local stdio MCP server (pass --read-only to disable mutating tools)
+npm run mcp -- --blueprint configs/studio-example/blueprint.json
 
 # Preview or apply deletion of tracked resources removed from blueprint
 npm run plan -- configs/my-server/blueprint.json --prune
@@ -96,6 +109,31 @@ npm run schema
 | **`/announce`** | Staff-only branded announcement embed with optional role ping and CTA link button. |
 | **`/mod`** | `timeout`, `kick`, `ban`, `purge`, `slowmode` — logged automatically to `modLogChannelKey`. |
 | **`/server`** | Admin-only `status`, `plan`, and `sync` inside Discord. |
+
+---
+
+## Local MCP Server (`orderedby mcp`)
+
+OrderedBy includes a local stdio MCP server so non-shell clients (Claude Desktop, Cursor, T3 Code, etc.) and secret-isolated agent setups can validate, inspect, plan, and reconcile Discord servers without reading `.env` directly:
+
+```json
+{
+  "mcpServers": {
+    "orderedby": {
+      "command": "npx",
+      "args": ["-y", "orderedby", "mcp", "--blueprint", "./discord/blueprint.json"],
+      "env": {
+        "DISCORD_TOKEN": "<bot-token>",
+        "DISCORD_CLIENT_ID": "<client-id>",
+        "DISCORD_GUILD_ID": "<guild-id>"
+      }
+    }
+  }
+}
+```
+
+- **Read-only tools**: `blueprint_validate`, `guild_doctor`, `guild_plan`, `guild_inspect`, `guild_export`, `fleet_validate`, `fleet_plan`
+- **Explicit mutating tools**: `guild_apply`, `commands_register` *(omitted and blocked when started with `--read-only`)*
 
 ---
 

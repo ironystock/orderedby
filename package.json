@@ -1,6 +1,6 @@
 {
   "name": "orderedby",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Declarative Discord server scaffolder, reconciler, and management bot built for agent-led workflows.",
   "license": "MIT",
   "type": "module",
@@ -23,7 +23,8 @@
     "discord-bot",
     "blueprint",
     "cli",
-    "agents"
+    "agents",
+    "mcp"
   ],
   "files": [
     "dist",
@@ -51,9 +52,12 @@
     "init": "tsx src/cli.ts init",
     "validate": "tsx src/cli.ts validate",
     "doctor": "tsx src/cli.ts doctor",
+    "inspect": "tsx src/cli.ts inspect",
     "plan": "tsx src/cli.ts plan",
     "apply": "tsx src/cli.ts apply",
     "export": "tsx src/cli.ts export",
+    "fleet": "tsx src/cli.ts fleet",
+    "mcp": "tsx src/cli.ts mcp",
     "register-commands": "tsx src/cli.ts register-commands",
     "bot": "tsx src/cli.ts bot",
     "start": "node dist/cli.js bot"
