@@ -20,6 +20,8 @@ export const guildStateSchema = z.object({
   panels: z.record(z.string(), panelStateSchema).default({}),
   autoMod: z.record(z.string(), z.string()).default({}),
   emojis: z.record(z.string(), z.string()).default({}),
+  stickers: z.record(z.string(), z.string()).default({}),
+  assetHashes: z.record(z.string(), z.string()).default({}),
 });
 
 export type GuildState = z.infer<typeof guildStateSchema>;
@@ -36,6 +38,8 @@ export function createEmptyState(guildId: string, blueprintId: string): GuildSta
     panels: {},
     autoMod: {},
     emojis: {},
+    stickers: {},
+    assetHashes: {},
   };
 }
 
@@ -72,4 +76,13 @@ export function hashPayload(value: unknown): string {
     .update(JSON.stringify(value))
     .digest("hex")
     .slice(0, 16);
+}
+
+export function hashBuffer(buffer: Buffer): string {
+  return createHash("sha256").update(buffer).digest("hex").slice(0, 16);
+}
+
+export function hashAssetFile(filePath: string): string | null {
+  if (!existsSync(filePath)) return null;
+  return hashBuffer(readFileSync(filePath));
 }

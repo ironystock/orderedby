@@ -23,7 +23,7 @@ import type {
   GuildBlueprint,
 } from "../schema/blueprint.js";
 import { resolveBlueprintAsset } from "../schema/validate.js";
-import { type GuildState, saveGuildState } from "../state/store.js";
+import { type GuildState, hashAssetFile, saveGuildState } from "../state/store.js";
 import {
   type NormalizedOverwrite,
   type PlanItem,
@@ -179,6 +179,8 @@ function getServerProfileChanges(
   blueprint: GuildBlueprint,
   hasCommunity: boolean,
   channelIds: Record<string, string>,
+  state: GuildState,
+  baseDir: string,
 ): string[] {
   const changes: string[] = [];
   if (guild.name !== blueprint.server.name) {
@@ -226,11 +228,19 @@ function getServerProfileChanges(
       changes.push(`publicUpdatesChannel -> #${blueprint.server.publicUpdatesChannelKey}`);
     }
   }
-  if (blueprint.server.iconPath && !guild.icon) {
-    changes.push(`icon from ${blueprint.server.iconPath}`);
+  if (blueprint.server.iconPath) {
+    const iconHash = hashAssetFile(resolveBlueprintAsset(baseDir, blueprint.server.iconPath));
+    const prevHash = state.assetHashes?.["server:icon"];
+    if (!guild.icon || (iconHash && prevHash && prevHash !== iconHash)) {
+      changes.push(`icon from ${blueprint.server.iconPath}`);
+    }
   }
-  if (blueprint.server.bannerPath && guild.features.includes("BANNER") && !guild.banner) {
-    changes.push(`banner from ${blueprint.server.bannerPath}`);
+  if (blueprint.server.bannerPath && guild.features.includes("BANNER")) {
+    const bannerHash = hashAssetFile(resolveBlueprintAsset(baseDir, blueprint.server.bannerPath));
+    const prevHash = state.assetHashes?.["server:banner"];
+    if (!guild.banner || (bannerHash && prevHash && prevHash !== bannerHash)) {
+      changes.push(`banner from ${blueprint.server.bannerPath}`);
+    }
   }
   return changes;
 }
@@ -519,6 +529,8 @@ export async function planGuild(
       blueprint,
       hasCommunity,
       effectiveChannelIds,
+      state,
+      options.baseDir,
     );
     items.push({
       resource: "server",
@@ -537,13 +549,20 @@ export async function planGuild(
       const existing =
         (mappedId ? guild.emojis.cache.get(mappedId) : undefined) ??
         guild.emojis.cache.find((e) => e.name === emojiSpec.name);
+      const currentHash = hashAssetFile(resolveBlueprintAsset(options.baseDir, emojiSpec.imagePath));
+      const prevHash = state.assetHashes?.[`emoji:${emojiSpec.key}`];
+      const assetChanged = Boolean(existing && currentHash && prevHash && prevHash !== currentHash);
       items.push({
         resource: "emoji",
         key: emojiSpec.key,
         name: `:${emojiSpec.name}:`,
-        action: existing ? "noop" : "create",
+        action: !existing ? "create" : assetChanged ? "update" : "noop",
         targetId: existing?.id,
-        changes: existing ? [] : [`from ${emojiSpec.imagePath}`],
+        changes: !existing
+          ? [`from ${emojiSpec.imagePath}`]
+          : assetChanged
+            ? [`asset hash changed (${prevHash} -> ${currentHash})`]
+            : [],
       });
     }
   }
@@ -661,6 +680,45 @@ export async function planGuild(
           name: guild.channels.cache.get(id)?.name ?? key,
           action: "delete",
           targetId: id,
+          changes: ["removed from blueprint (--prune)"],
+        });
+      }
+    }
+    const bpAutoModKeys = new Set(blueprint.autoMod.map((r) => r.key));
+    for (const [key, id] of Object.entries(state.autoMod)) {
+      if (!bpAutoModKeys.has(key) && guild.autoModerationRules.cache.has(id)) {
+        items.push({
+          resource: "automod",
+          key,
+          name: guild.autoModerationRules.cache.get(id)?.name ?? key,
+          action: "delete",
+          targetId: id,
+          changes: ["removed from blueprint (--prune)"],
+        });
+      }
+    }
+    const bpEmojiKeys = new Set(blueprint.emojis.map((e) => e.key));
+    for (const [key, id] of Object.entries(state.emojis)) {
+      if (!bpEmojiKeys.has(key) && guild.emojis.cache.has(id)) {
+        items.push({
+          resource: "emoji",
+          key,
+          name: `:${guild.emojis.cache.get(id)?.name ?? key}:`,
+          action: "delete",
+          targetId: id,
+          changes: ["removed from blueprint (--prune)"],
+        });
+      }
+    }
+    const bpPanelKeys = new Set(blueprint.panels.map((p) => p.key));
+    for (const [key, panelState] of Object.entries(state.panels)) {
+      if (!bpPanelKeys.has(key)) {
+        items.push({
+          resource: "panel",
+          key,
+          name: `panel "${key}"`,
+          action: "delete",
+          targetId: panelState.messageId,
           changes: ["removed from blueprint (--prune)"],
         });
       }
@@ -1000,11 +1058,76 @@ export async function applyGuild(
       }
     }
   }
+  // Reorder categories & channels within each category if out of blueprint order
+  if (typeof guild.channels.setPositions === "function") {
+    const positionUpdates: Array<{ channel: string; position: number }> = [];
+    const managedCats = blueprint.categories
+      .map((c) => {
+        const id = state.categories[c.key];
+        const live = id ? guild.channels.cache.get(id) : undefined;
+        return live ? { key: c.key, id: live.id, position: "position" in live ? live.position : 0 } : null;
+      })
+      .filter((x): x is { key: string; id: string; position: number } => x !== null);
+
+    const catsOrdered = managedCats.every(
+      (c, idx) => idx === 0 || managedCats[idx - 1]!.position < c.position,
+    );
+    if (managedCats.length > 1 && !catsOrdered) {
+      managedCats.forEach((c, idx) => {
+        positionUpdates.push({ channel: c.id, position: idx });
+      });
+    }
+
+    for (const cat of blueprint.categories) {
+      const managedChs = cat.channels
+        .map((ch) => {
+          const id = state.channels[ch.key];
+          const live = id ? guild.channels.cache.get(id) : undefined;
+          return live ? { key: ch.key, id: live.id, position: "position" in live ? live.position : 0 } : null;
+        })
+        .filter((x): x is { key: string; id: string; position: number } => x !== null);
+
+      const chsOrdered = managedChs.every(
+        (c, idx) => idx === 0 || managedChs[idx - 1]!.position < c.position,
+      );
+      if (managedChs.length > 1 && !chsOrdered) {
+        managedChs.forEach((c, idx) => {
+          positionUpdates.push({ channel: c.id, position: idx });
+        });
+      }
+    }
+
+    if (positionUpdates.length > 0) {
+      try {
+        await guild.channels.setPositions(positionUpdates);
+        applied.push(`~ reordered ${positionUpdates.length} category/channel position(s)`);
+      } catch (err) {
+        warnings.push(
+          `Could not reorder categories/channels: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+  }
   saveGuildState(statePath, state);
 
   // 3. Server Profile
   if (options.syncServerProfile !== false) {
-    const serverChanges = getServerProfileChanges(guild, blueprint, hasCommunity, state.channels);
+    state.assetHashes ??= {};
+    const iconHash = blueprint.server.iconPath
+      ? hashAssetFile(resolveBlueprintAsset(options.baseDir, blueprint.server.iconPath))
+      : null;
+    const bannerHash = blueprint.server.bannerPath
+      ? hashAssetFile(resolveBlueprintAsset(options.baseDir, blueprint.server.bannerPath))
+      : null;
+
+    const serverChanges = getServerProfileChanges(
+      guild,
+      blueprint,
+      hasCommunity,
+      state.channels,
+      state,
+      options.baseDir,
+    );
     if (serverChanges.length > 0) {
       try {
         const editData: Parameters<Guild["edit"]>[0] = {
@@ -1043,46 +1166,92 @@ export async function applyGuild(
               state.channels[blueprint.server.publicUpdatesChannelKey];
           }
         }
-        if (blueprint.server.iconPath && !guild.icon) {
+        const shouldUploadIcon = Boolean(
+          blueprint.server.iconPath &&
+            (!guild.icon ||
+              (iconHash && state.assetHashes["server:icon"] && state.assetHashes["server:icon"] !== iconHash)),
+        );
+        if (shouldUploadIcon && blueprint.server.iconPath) {
           editData.icon = readFileSync(
             resolveBlueprintAsset(options.baseDir, blueprint.server.iconPath),
           );
         }
-        if (blueprint.server.bannerPath && guild.features.includes("BANNER") && !guild.banner) {
+        const shouldUploadBanner = Boolean(
+          blueprint.server.bannerPath &&
+            guild.features.includes("BANNER") &&
+            (!guild.banner ||
+              (bannerHash &&
+                state.assetHashes["server:banner"] &&
+                state.assetHashes["server:banner"] !== bannerHash)),
+        );
+        if (shouldUploadBanner && blueprint.server.bannerPath) {
           editData.banner = readFileSync(
             resolveBlueprintAsset(options.baseDir, blueprint.server.bannerPath),
           );
         }
         await guild.edit(editData);
+        if (iconHash && (shouldUploadIcon || guild.icon)) {
+          state.assetHashes["server:icon"] = iconHash;
+        }
+        if (bannerHash && (shouldUploadBanner || guild.banner)) {
+          state.assetHashes["server:banner"] = bannerHash;
+        }
+        saveGuildState(statePath, state);
         applied.push(`~ server profile "${blueprint.server.name}" (${serverChanges.join(", ")})`);
       } catch (err) {
         warnings.push(
           `Server profile update partially skipped: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
+    } else {
+      // Seed hashes for already-present server assets without forcing an edit
+      let seeded = false;
+      if (iconHash && guild.icon && !state.assetHashes["server:icon"]) {
+        state.assetHashes["server:icon"] = iconHash;
+        seeded = true;
+      }
+      if (bannerHash && guild.banner && !state.assetHashes["server:banner"]) {
+        state.assetHashes["server:banner"] = bannerHash;
+        seeded = true;
+      }
+      if (seeded) saveGuildState(statePath, state);
     }
   }
 
   // 4. Emojis
   if (options.syncEmojis !== false) {
+    state.assetHashes ??= {};
     for (const emojiSpec of blueprint.emojis) {
       const mappedId = state.emojis[emojiSpec.key];
       const existing =
         (mappedId ? guild.emojis.cache.get(mappedId) : undefined) ??
         guild.emojis.cache.find((e) => e.name === emojiSpec.name);
-      if (existing) {
+      const assetPath = resolveBlueprintAsset(options.baseDir, emojiSpec.imagePath);
+      const currentHash = hashAssetFile(assetPath);
+      const hashKey = `emoji:${emojiSpec.key}`;
+      const prevHash = state.assetHashes[hashKey];
+      const assetChanged = Boolean(existing && currentHash && prevHash && prevHash !== currentHash);
+
+      if (existing && !assetChanged) {
         state.emojis[emojiSpec.key] = existing.id;
+        if (currentHash && !prevHash) state.assetHashes[hashKey] = currentHash;
         continue;
       }
       try {
-        const image = readFileSync(resolveBlueprintAsset(options.baseDir, emojiSpec.imagePath));
+        if (existing && assetChanged) {
+          await existing.delete("OrderedBy emoji asset update");
+        }
+        const image = readFileSync(assetPath);
         const created = await guild.emojis.create({
           attachment: image,
           name: emojiSpec.name,
           reason: "OrderedBy reconcile",
         });
         state.emojis[emojiSpec.key] = created.id;
-        applied.push(`+ emoji :${emojiSpec.name}:`);
+        if (currentHash) state.assetHashes[hashKey] = currentHash;
+        applied.push(
+          assetChanged ? `~ emoji :${emojiSpec.name}: (updated asset)` : `+ emoji :${emojiSpec.name}:`,
+        );
       } catch (err) {
         warnings.push(
           `Emoji :${emojiSpec.name}: skipped: ${err instanceof Error ? err.message : String(err)}`,
@@ -1201,6 +1370,54 @@ export async function applyGuild(
           applied.push(`- role "${role.name}"`);
         }
         delete state.roles[key];
+      }
+    }
+
+    const bpAutoModKeys = new Set(blueprint.autoMod.map((r) => r.key));
+    for (const [key, id] of Object.entries(state.autoMod)) {
+      if (!bpAutoModKeys.has(key)) {
+        const rule = guild.autoModerationRules.cache.get(id);
+        if (rule) {
+          await rule.delete("OrderedBy prune").catch((err) => {
+            warnings.push(`Failed to prune AutoMod rule ${key}: ${String(err)}`);
+          });
+          applied.push(`- automod "${rule.name}"`);
+        }
+        delete state.autoMod[key];
+      }
+    }
+
+    const bpEmojiKeys = new Set(blueprint.emojis.map((e) => e.key));
+    for (const [key, id] of Object.entries(state.emojis)) {
+      if (!bpEmojiKeys.has(key)) {
+        const emoji = guild.emojis.cache.get(id);
+        if (emoji) {
+          await emoji.delete("OrderedBy prune").catch((err) => {
+            warnings.push(`Failed to prune emoji ${key}: ${String(err)}`);
+          });
+          applied.push(`- emoji :${emoji.name}:`);
+        }
+        delete state.emojis[key];
+        if (state.assetHashes) delete state.assetHashes[`emoji:${key}`];
+      }
+    }
+
+    const bpPanelKeys = new Set(blueprint.panels.map((p) => p.key));
+    for (const [key, panelState] of Object.entries(state.panels)) {
+      if (!bpPanelKeys.has(key)) {
+        const ch = guild.channels.cache.get(panelState.channelId);
+        if (ch && ch.isTextBased()) {
+          const msg = await (ch as GuildTextBasedChannel).messages
+            .fetch(panelState.messageId)
+            .catch(() => null);
+          if (msg) {
+            await msg.delete().catch((err) => {
+              warnings.push(`Failed to prune panel message ${key}: ${String(err)}`);
+            });
+          }
+        }
+        applied.push(`- panel "${key}"`);
+        delete state.panels[key];
       }
     }
     saveGuildState(statePath, state);

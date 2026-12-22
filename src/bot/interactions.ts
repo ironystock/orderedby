@@ -1,5 +1,6 @@
 import {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   type ButtonInteraction,
@@ -192,6 +193,29 @@ export async function handleButtonInteraction(
       content: `Support thread closed by <@${interaction.user.id}>. Archiving and locking now.`,
     });
 
+    const transcriptFiles: AttachmentBuilder[] = [];
+    try {
+      const fetched = await thread.messages.fetch({ limit: 100 });
+      if (fetched.size > 0) {
+        const lines = [...fetched.values()]
+          .reverse()
+          .map((m) => {
+            const ts = m.createdAt.toISOString();
+            const author = m.author?.tag ?? m.author?.id ?? "unknown";
+            const body = m.content || (m.embeds.length > 0 ? `[${m.embeds.length} embed(s)]` : "");
+            return `[${ts}] ${author}: ${body}`;
+          });
+        const safeName = thread.name.replace(/[^a-z0-9-_]+/gi, "-").slice(0, 60) || "support";
+        transcriptFiles.push(
+          new AttachmentBuilder(Buffer.from(`${lines.join("\n")}\n`, "utf8"), {
+            name: `transcript-${safeName}.txt`,
+          }),
+        );
+      }
+    } catch {
+      // Transcript export is best-effort; never block closing the thread
+    }
+
     await sendModLog(
       interaction.guild,
       ctx,
@@ -203,6 +227,7 @@ export async function handleButtonInteraction(
           { name: "Closed by", value: `<@${interaction.user.id}>`, inline: true },
         )
         .setTimestamp(),
+      transcriptFiles,
     );
 
     await thread.setLocked(true, `Closed by ${interaction.user.tag}`).catch(() => null);

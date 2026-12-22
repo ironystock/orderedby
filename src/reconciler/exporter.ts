@@ -1,4 +1,7 @@
 import {
+  AutoModerationActionType,
+  AutoModerationRuleKeywordPresetType,
+  AutoModerationRuleTriggerType,
   ChannelType,
   type CategoryChannel,
   type ForumChannel,
@@ -11,12 +14,14 @@ import {
   type VoiceChannel,
 } from "discord.js";
 import type {
+  AutoModRuleSpec,
   CategorySpec,
   ChannelSpec,
   GuildBlueprint,
   PermissionRule,
   RoleSpec,
 } from "../schema/blueprint.js";
+import { type GuildState, createEmptyState } from "../state/store.js";
 import { bitfieldToPermissions } from "./helpers.js";
 
 function toSlug(input: string, used: Set<string>): string {
@@ -69,8 +74,35 @@ function fromChannelType(type: ChannelType): ChannelSpec["type"] | null {
   }
 }
 
-export async function exportGuildToBlueprint(guild: Guild): Promise<GuildBlueprint> {
-  await Promise.all([guild.roles.fetch(), guild.channels.fetch()]);
+function fromPresetType(
+  preset: AutoModerationRuleKeywordPresetType,
+): "profanity" | "sexual_content" | "slurs" | null {
+  switch (preset) {
+    case AutoModerationRuleKeywordPresetType.Profanity:
+      return "profanity";
+    case AutoModerationRuleKeywordPresetType.SexualContent:
+      return "sexual_content";
+    case AutoModerationRuleKeywordPresetType.Slurs:
+      return "slurs";
+    default:
+      return null;
+  }
+}
+
+export interface ExportWithStateResult {
+  blueprint: GuildBlueprint;
+  state: GuildState;
+}
+
+export async function exportGuildWithState(guild: Guild): Promise<ExportWithStateResult> {
+  await Promise.all([
+    guild.roles.fetch(),
+    guild.channels.fetch(),
+    guild.autoModerationRules.fetch().catch(() => null),
+  ]);
+
+  const blueprintId = toSlug(guild.name, new Set());
+  const state = createEmptyState(guild.id, blueprintId);
 
   const usedRoleKeys = new Set<string>();
   const roleKeyById = new Map<string, string>();
@@ -81,6 +113,7 @@ export async function exportGuildToBlueprint(guild: Guild): Promise<GuildBluepri
     .map((r) => {
       const key = toSlug(r.name, usedRoleKeys);
       roleKeyById.set(r.id, key);
+      state.roles[key] = r.id;
       return {
         key,
         name: r.name,
@@ -108,6 +141,7 @@ export async function exportGuildToBlueprint(guild: Guild): Promise<GuildBluepri
     if (!chType) return null;
     const key = toSlug(ch.name, usedChKeys);
     channelKeyById.set(ch.id, key);
+    state.channels[key] = ch.id;
 
     const spec: ChannelSpec = {
       key,
@@ -139,6 +173,9 @@ export async function exportGuildToBlueprint(guild: Guild): Promise<GuildBluepri
   };
 
   const categories: CategorySpec[] = categoriesRaw.map((cat) => {
+    const catKey = toSlug(cat.name, usedCatKeys);
+    state.categories[catKey] = cat.id;
+
     const children = [...guild.channels.cache.values()]
       .filter((c) => c.parentId === cat.id)
       .sort((a, b) => ("position" in a ? a.position : 0) - ("position" in b ? b.position : 0))
@@ -146,12 +183,103 @@ export async function exportGuildToBlueprint(guild: Guild): Promise<GuildBluepri
       .filter((c): c is ChannelSpec => c !== null);
 
     return {
-      key: toSlug(cat.name, usedCatKeys),
+      key: catKey,
       name: cat.name,
       permissions: exportOverwrites(cat, guild.id, roleKeyById),
       channels: children,
     };
   });
+
+  // Preserve uncategorized channels in a fallback category so nothing is dropped
+  const uncategorized = [...guild.channels.cache.values()]
+    .filter((c) => c.type !== ChannelType.GuildCategory && !c.parentId)
+    .sort((a, b) => ("position" in a ? a.position : 0) - ("position" in b ? b.position : 0))
+    .map(convertChannel)
+    .filter((c): c is ChannelSpec => c !== null);
+
+  if (uncategorized.length > 0) {
+    categories.unshift({
+      key: toSlug("uncategorized", usedCatKeys),
+      name: "GENERAL",
+      permissions: [],
+      channels: uncategorized,
+    });
+  }
+
+  // Export AutoMod rules
+  const usedAutoModKeys = new Set<string>();
+  const autoMod: AutoModRuleSpec[] = [];
+  for (const rule of guild.autoModerationRules.cache.values()) {
+    let trigger: AutoModRuleSpec["trigger"] | null = null;
+    if (rule.triggerType === AutoModerationRuleTriggerType.Keyword) {
+      trigger = {
+        type: "keyword",
+        keywords: [...(rule.triggerMetadata.keywordFilter ?? [])],
+        regexPatterns: [...(rule.triggerMetadata.regexPatterns ?? [])],
+        allowList: [...(rule.triggerMetadata.allowList ?? [])],
+      };
+    } else if (rule.triggerType === AutoModerationRuleTriggerType.KeywordPreset) {
+      const presets = (rule.triggerMetadata.presets ?? [])
+        .map(fromPresetType)
+        .filter((p): p is "profanity" | "sexual_content" | "slurs" => p !== null);
+      if (presets.length > 0) {
+        trigger = {
+          type: "keyword_preset",
+          presets,
+          allowList: [...(rule.triggerMetadata.allowList ?? [])],
+        };
+      }
+    } else if (rule.triggerType === AutoModerationRuleTriggerType.MentionSpam) {
+      trigger = {
+        type: "mention_spam",
+        limit: Math.max(1, Math.min(50, rule.triggerMetadata.mentionTotalLimit ?? 5)),
+      };
+    } else if (rule.triggerType === AutoModerationRuleTriggerType.Spam) {
+      trigger = { type: "spam" };
+    }
+
+    if (!trigger) continue;
+
+    const actions: AutoModRuleSpec["actions"] = [];
+    for (const action of rule.actions) {
+      if (action.type === AutoModerationActionType.BlockMessage) {
+        actions.push({
+          type: "block_message",
+          customMessage: action.metadata?.customMessage ?? undefined,
+        });
+      } else if (action.type === AutoModerationActionType.SendAlertMessage) {
+        const chKey = action.metadata?.channelId
+          ? channelKeyById.get(action.metadata.channelId)
+          : undefined;
+        if (chKey) {
+          actions.push({ type: "alert", channelKey: chKey });
+        }
+      } else if (action.type === AutoModerationActionType.Timeout) {
+        actions.push({
+          type: "timeout",
+          durationSeconds: Math.max(1, action.metadata?.durationSeconds ?? 60),
+        });
+      }
+    }
+
+    if (actions.length === 0) continue;
+
+    const key = toSlug(rule.name, usedAutoModKeys);
+    state.autoMod[key] = rule.id;
+    autoMod.push({
+      key,
+      name: rule.name,
+      enabled: rule.enabled,
+      trigger,
+      exemptRoleKeys: [...rule.exemptRoles.keys()]
+        .map((id) => roleKeyById.get(id))
+        .filter((k): k is string => Boolean(k)),
+      exemptChannelKeys: [...rule.exemptChannels.keys()]
+        .map((id) => channelKeyById.get(id))
+        .filter((k): k is string => Boolean(k)),
+      actions,
+    });
+  }
 
   const verificationMap: Record<GuildVerificationLevel, GuildBlueprint["server"]["verificationLevel"]> = {
     [GuildVerificationLevel.None]: "none",
@@ -167,9 +295,9 @@ export async function exportGuildToBlueprint(guild: Guild): Promise<GuildBluepri
     [GuildExplicitContentFilter.AllMembers]: "all_members",
   };
 
-  return {
+  const blueprint: GuildBlueprint = {
     schemaVersion: "1",
-    id: toSlug(guild.name, new Set()),
+    id: blueprintId,
     brand: {
       name: guild.name,
       tagline: guild.description ?? `${guild.name} Discord community`,
@@ -199,7 +327,7 @@ export async function exportGuildToBlueprint(guild: Guild): Promise<GuildBluepri
     roles,
     categories,
     panels: [],
-    autoMod: [],
+    autoMod,
     emojis: [],
     bot: {
       staffRoleKeys: [],
@@ -217,4 +345,11 @@ export async function exportGuildToBlueprint(guild: Guild): Promise<GuildBluepri
       },
     },
   };
+
+  return { blueprint, state };
+}
+
+export async function exportGuildToBlueprint(guild: Guild): Promise<GuildBlueprint> {
+  const { blueprint } = await exportGuildWithState(guild);
+  return blueprint;
 }

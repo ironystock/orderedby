@@ -1,4 +1,5 @@
 import {
+  type AttachmentBuilder,
   type EmbedBuilder,
   type Guild,
   type GuildBasedChannel,
@@ -88,13 +89,17 @@ export async function sendModLog(
   guild: Guild,
   ctx: BotContext,
   embed: EmbedBuilder,
+  files?: AttachmentBuilder[],
 ): Promise<void> {
   const key = ctx.blueprint.bot.modLogChannelKey;
   if (!key) return;
   const channel = resolveChannel(guild, ctx, key);
   if (!channel || !channel.isTextBased()) return;
   try {
-    await (channel as GuildTextBasedChannel).send({ embeds: [embed] });
+    await (channel as GuildTextBasedChannel).send({
+      embeds: [embed],
+      files: files && files.length > 0 ? files : undefined,
+    });
   } catch (err) {
     console.warn(`[mod-log] Failed to post log: ${String(err)}`);
   }

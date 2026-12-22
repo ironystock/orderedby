@@ -1,5 +1,7 @@
+import { existsSync } from "node:fs";
 import {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
@@ -13,9 +15,11 @@ import {
   SlashCommandBuilder,
   type TextChannel,
 } from "discord.js";
+import { diagnoseGuild, formatDoctorReport, summarizeChecks } from "../cli/doctor.js";
 import { hexToInt, resolveBrandColor } from "../panels/render.js";
 import { applyGuild, planGuild } from "../reconciler/engine.js";
 import { formatPlan } from "../reconciler/helpers.js";
+import { formatGuildInspection, inspectGuild } from "../reconciler/inspector.js";
 import type { GuildBlueprint } from "../schema/blueprint.js";
 import {
   type BotContext,
@@ -115,6 +119,12 @@ export function buildSlashCommands(blueprint: GuildBlueprint) {
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addSubcommand((sub) =>
       sub.setName("status").setDescription("Show server & blueprint sync status"),
+    )
+    .addSubcommand((sub) =>
+      sub.setName("doctor").setDescription("Run live preflight diagnostics on this server"),
+    )
+    .addSubcommand((sub) =>
+      sub.setName("inspect").setDescription("Inspect live roles, channels, AutoMod, and tracked panels"),
     )
     .addSubcommand((sub) =>
       sub
@@ -560,14 +570,62 @@ async function handleServerCommand(
     return;
   }
 
+  if (sub === "doctor") {
+    const checks = await diagnoseGuild(guild, ctx.blueprint, {
+      statePath: ctx.statePath,
+      stateExists: existsSync(ctx.statePath),
+      state: ctx.state,
+    });
+    const summary = summarizeChecks(checks);
+    const text = formatDoctorReport({
+      ok: summary.fail === 0,
+      blueprintPath: ctx.blueprint.id,
+      guildId: guild.id,
+      statePath: ctx.statePath,
+      offline: false,
+      summary,
+      checks,
+    });
+    if (text.length <= 1850) {
+      await interaction.editReply({ content: `\`\`\`\n${text}\n\`\`\`` });
+    } else {
+      await interaction.editReply({
+        content: `Doctor finished (${summary.pass} pass, ${summary.warn} warn, ${summary.fail} fail). Full report attached.`,
+        files: [new AttachmentBuilder(Buffer.from(`${text}\n`, "utf8"), { name: "doctor.txt" })],
+      });
+    }
+    return;
+  }
+
+  if (sub === "inspect") {
+    const snapshot = await inspectGuild(guild, ctx.state);
+    const text = formatGuildInspection(snapshot);
+    if (text.length <= 1850) {
+      await interaction.editReply({ content: `\`\`\`\n${text}\n\`\`\`` });
+    } else {
+      await interaction.editReply({
+        content: `Inspected "${snapshot.guild.name}" (${snapshot.summary.roles} roles, ${snapshot.summary.channels} channels). Full snapshot attached.`,
+        files: [new AttachmentBuilder(Buffer.from(`${text}\n`, "utf8"), { name: "inspect.txt" })],
+      });
+    }
+    return;
+  }
+
   if (sub === "plan") {
     const prune = interaction.options.getBoolean("prune") ?? false;
     const plan = await planGuild(guild, ctx.blueprint, ctx.state, {
       baseDir: ctx.baseDir,
       prune,
     });
-    const text = formatPlan(plan).slice(0, 1900);
-    await interaction.editReply({ content: `\`\`\`\n${text}\n\`\`\`` });
+    const text = formatPlan(plan);
+    if (text.length <= 1850) {
+      await interaction.editReply({ content: `\`\`\`\n${text}\n\`\`\`` });
+    } else {
+      await interaction.editReply({
+        content: `Plan summary: +${plan.summary.create} create, ~${plan.summary.update} update, -${plan.summary.delete} delete, !${plan.summary.warn} warnings. Full diff attached.`,
+        files: [new AttachmentBuilder(Buffer.from(`${text}\n`, "utf8"), { name: "plan.txt" })],
+      });
+    }
     return;
   }
 
@@ -580,22 +638,30 @@ async function handleServerCommand(
 
     const lines = [
       `Applied ${report.applied.length} change(s), ${report.warnings.length} warning(s), ${report.errors.length} error(s).`,
-      ...report.applied.slice(0, 25),
+      ...report.applied,
       ...report.warnings.map((w) => `! ${w}`),
       ...report.errors.map((e) => `X ${e}`),
     ];
+    const fullText = lines.join("\n");
 
     const logEmbed = new EmbedBuilder()
       .setColor(resolveBrandColor("success", ctx.blueprint))
       .setTitle("Blueprint Synced")
-      .setDescription(`\`\`\`\n${lines.join("\n").slice(0, 3800)}\n\`\`\``)
+      .setDescription(`\`\`\`\n${fullText.slice(0, 3800)}\n\`\`\``)
       .setFooter({ text: `Triggered by ${interaction.user.tag}` })
       .setTimestamp();
     await sendModLog(guild, ctx, logEmbed);
 
-    await interaction.editReply({
-      content: `\`\`\`\n${lines.join("\n").slice(0, 1900)}\n\`\`\``,
-    });
+    if (fullText.length <= 1850) {
+      await interaction.editReply({
+        content: `\`\`\`\n${fullText}\n\`\`\``,
+      });
+    } else {
+      await interaction.editReply({
+        content: `Applied ${report.applied.length} change(s), ${report.warnings.length} warning(s), ${report.errors.length} error(s). Full log attached.`,
+        files: [new AttachmentBuilder(Buffer.from(`${fullText}\n`, "utf8"), { name: "sync.txt" })],
+      });
+    }
   }
 }
 

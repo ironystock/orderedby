@@ -13,34 +13,54 @@ OrderedBy is built for **agent-led Discord infrastructure and operations** — d
 ---
 
 ## v0.2 — Multi-Target Deploys, Modular Agent Skills & CLI Ergonomics *(Shipped)*
-- **Multi-target deploy templates (`deploy/`)**
-  - Ready-to-use single-worker configs for **Fly.io**, **Docker Compose / VPS**, **Railway**, **Render**, and bare Linux **`systemd`** — all sharing the same invariants (strictly 1 gateway replica, persistent state path, env-var secrets, no inbound HTTP port).
-- **Modular Agent Skills (`skills/`)**
-  - Portable `SKILL.md` skills installable across Claude Code, Codex, Antigravity, Cursor, and other agent harnesses so agents working inside *any* project repo can load only what they need:
-    - `orderedby-build` — inspect a project's brand/docs, author `discord/blueprint.json`, validate offline, guide the 5-minute Discord Portal setup, run `doctor`, and execute initial `plan` → `apply`.
-    - `orderedby-manage` — day-2 changes (channels, roles, panels, AutoMod, opt-in `--prune`, `export` snapshots, and interaction debugging).
-    - `orderedby-deploy` — deploy & seed persistent state on Fly.io, Docker Compose, Railway, Render, or `systemd`.
-- **CLI Ergonomics & npm Packaging**
-  - `orderedby init [--target fly|compose|railway|render|systemd|none] [--template minimal|studio]` — scaffold a self-contained `discord/` folder (`blueprint.json`, `assets/`, `.env.example`, `.gitignore`, target deploy config) in any project repo.
-  - `orderedby doctor [--offline] [--json]` — preflight diagnostic verifying blueprint, bot token, `Server Members Intent`, bot permissions, role hierarchy position, Community Mode, Boost level, and state sync before `apply`.
-  - Package metadata (`files`, `publishConfig`, `prepublishOnly`, `bin`) ready for npm publication (`npx orderedby ...`).
+- **Multi-target deploy templates (`deploy/`)**: Fly.io, Docker Compose / VPS, Railway, Render, and Linux `systemd`.
+- **Modular Agent Skills (`skills/`)**: `orderedby-build`, `orderedby-manage`, `orderedby-deploy`.
+- **CLI Ergonomics & npm Packaging**: `orderedby init`, `orderedby doctor [--offline] [--json]`, and npm package metadata.
 
 ---
 
 ## v0.3 — Local MCP Server, Live Inspection & Fleet Helpers *(Shipped)*
-- **Local stdio MCP server (`orderedby mcp`)**
-  - Zero-extra-dependency stdio JSON-RPC 2.0 MCP server wrapping the schema, reconciler, inspector, and fleet engine so non-shell clients (e.g. Claude Desktop) and secret-isolated agent setups can operate without reading `.env`.
-  - Read-only tools: `blueprint_validate`, `guild_doctor`, `guild_plan`, `guild_export`, `guild_inspect`, `fleet_validate`, `fleet_plan`.
-  - Explicit mutating tools: `guild_apply`, `commands_register` (disabled when launched with `--read-only`).
-  - Automatic secret redaction so `DISCORD_TOKEN` is never reflected in MCP responses or errors.
-- **Live guild inspection (`orderedby inspect` / `guild_inspect`)**
-  - Structured snapshot of live roles, role hierarchy, categories, channels, AutoMod rules, emojis, Community/Boost status, and tracked panel state.
-- **Multi-guild & fleet helpers (`orderedby fleet`)**
-  - Declarative `orderedby.fleet.json` workspace manifest (`configs/fleet.example.json`) supporting per-guild blueprints, env files, env var overrides, `--only` filtering, and aggregated `fleet validate`, `fleet doctor`, and `fleet plan` reports.
+- **Local stdio MCP server (`orderedby mcp`)**: read-only + explicit mutating tools, `--read-only` mode, and automatic secret redaction.
+- **Live guild inspection (`orderedby inspect` / `guild_inspect`)**: structured live guild + tracked panel snapshot.
+- **Multi-guild fleet helpers (`orderedby fleet`)**: declarative `orderedby.fleet.json` manifest with `fleet validate`, `fleet doctor`, and `fleet plan`.
 
 ---
 
-## Future Ideas (v0.4+)
-- Optional webhook/GitHub Actions drift alerts (`orderedby plan --exit-code` / scheduled drift checks).
-- Richer Discord components (onboarding prompts, welcome screen, scheduled events, stage channels).
-- Optional remote state backend adapters (S3 / R2 / Git-encrypted state) for multi-operator teams.
+## v0.4 — Reconciler Completeness, GitOps & Bot Polish *(Shipped)*
+- **Reconciler & State Completeness**
+  - Category and channel position ordering to match `blueprint.json`.
+  - SHA-256 asset hashing in state for `iconPath`, `bannerPath`, and custom emojis so asset edits diff and re-upload cleanly.
+  - Full `--prune` coverage across tracked `autoMod` rules, `emojis`, and `panels` in addition to roles, categories, and channels.
+  - Complete `export` (uncategorized channels + AutoMod rules) with `--write-state` server adoption.
+- **GitOps & CI/CD**
+  - Terraform-style `--exit-code` (`0` clean, `2` drift, `1` error) on `plan` and `fleet plan`.
+  - `orderedby announce` CLI command for posting branded release announcements from CI pipelines.
+  - Reusable GitHub Actions templates (`deploy/github/`) for PR plans and scheduled drift checks, plus automated npm release workflow.
+- **Bot Polish**
+  - `MessageUpdate` logging for `bot.logging.messageEdit`.
+  - `/server doctor` and `/server inspect` subcommands, plus `.txt` attachment fallback for long `/server plan` / `/server sync` outputs.
+  - Automatic support thread transcript attachment in `mod-log` on ticket close.
+
+---
+
+## v0.5 — Richer Discord Primitives & Interactive Workflows *(Planned)*
+- **Channel & Server Features**
+  - Stage channels (`type: "stage"`), voice bitrate options, and Boost Level 2 role icons / unicode emojis with graceful fallback.
+  - Native Discord Community Onboarding & Welcome Screen declarations (`server.onboarding`, `server.welcomeScreen`).
+  - Custom stickers (`stickers[]`) alongside custom emojis.
+- **Interactive Panel Upgrades**
+  - Exclusive role groups (`exclusive: true`) on `role_buttons` and `role_select` (mutually exclusive role picking).
+  - Application / Intake Form panels (`application_form`) with modal submission, staff review channel, and Approve/Deny buttons that grant target roles.
+  - Live panel message self-healing checks in `doctor` and `plan`.
+
+---
+
+## v0.6 — Shared State Backends, Blueprint Composition & Fleet Runtime *(Planned)*
+- **Pluggable Remote State Backends (`ORDEREDBY_STATE_URI`)**
+  - Local JSON files (default) plus S3-compatible object storage (`s3://bucket/prefix/guildId.json` for AWS S3, Cloudflare R2, Fly Tigris) via native SigV4 HTTP (zero extra runtime dependencies).
+- **Blueprint Composition (`extends`)**
+  - Inherit shared brand, staff roles, AutoMod rules, and bot defaults from a base blueprint across multiple servers.
+- **Multi-Guild Single-Process Bot (`orderedby bot --fleet`)**
+  - Run one lightweight worker managing multiple guilds from `orderedby.fleet.json` with per-guild blueprint and state routing.
+- **Expanded Starter Template Library**
+  - Curated `orderedby init --template` presets: `minimal`, `studio`, `oss`, `saas`, and `creator`.

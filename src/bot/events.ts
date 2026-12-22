@@ -128,4 +128,32 @@ export function registerBotEvents(client: Client, ctx: BotContext): void {
       );
     });
   }
+
+  if (ctx.blueprint.bot.logging.messageEdit) {
+    client.on(Events.MessageUpdate, async (oldMessage, newMessage) => {
+      const guild = newMessage.guild ?? oldMessage.guild;
+      if (!guild || guild.id !== ctx.state.guildId) return;
+      const author = newMessage.author ?? oldMessage.author;
+      if (author?.bot) return;
+
+      const before = oldMessage.content ?? "";
+      const after = newMessage.content ?? "";
+      if (before === after) return;
+
+      await sendModLog(
+        guild,
+        ctx,
+        new EmbedBuilder()
+          .setColor(resolveBrandColor("secondary", ctx.blueprint))
+          .setTitle("Message Edited")
+          .addFields(
+            { name: "Author", value: author ? `<@${author.id}>` : "Unknown", inline: true },
+            { name: "Channel", value: `<#${newMessage.channelId}>`, inline: true },
+            { name: "Before", value: (before || "(uncached)").slice(0, 1000) },
+            { name: "After", value: (after || "(empty)").slice(0, 1000) },
+          )
+          .setTimestamp(),
+      );
+    });
+  }
 }

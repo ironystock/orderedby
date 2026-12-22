@@ -1,0 +1,65 @@
+# Copy to .github/workflows/orderedby-pr-plan.yml in your project repository.
+# Validates discord/blueprint.json and posts a dry-run diff comment on pull requests.
+name: OrderedBy PR Plan
+
+on:
+  pull_request:
+    paths:
+      - "discord/blueprint.json"
+      - "discord/assets/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate blueprint offline
+        run: npx -y orderedby validate discord/blueprint.json --json
+
+      - name: Plan diff against Discord
+        id: plan
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
+        run: |
+          set +e
+          OUTPUT=$(npx -y orderedby plan discord/blueprint.json --exit-code 2>&1)
+          CODE=$?
+          echo "exit_code=$CODE" >> "$GITHUB_OUTPUT"
+          {
+            echo "output<<EOF"
+            echo "$OUTPUT"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$CODE" -eq 1 ]; then
+            echo "$OUTPUT"
+            exit 1
+          fi
+
+      - name: Comment PR with plan
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = [
+              "### OrderedBy Plan (`discord/blueprint.json`)",
+              "",
+              "```",
+              process.env.PLAN_OUTPUT.slice(0, 60000),
+              "```",
+            ].join("\n");
+            await github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body,
+            });
+        env:
+          PLAN_OUTPUT: ${{ steps.plan.outputs.output }}

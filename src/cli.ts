@@ -8,6 +8,7 @@ import {
   registerGuildCommands,
   startBot,
 } from "./bot/client.js";
+import { postAnnouncement } from "./cli/announce.js";
 import {
   formatDoctorReport,
   runDoctor,
@@ -31,12 +32,12 @@ import {
 } from "./fleet/runner.js";
 import { OrderedByMcpServer } from "./mcp/server.js";
 import { applyGuild, planGuild } from "./reconciler/engine.js";
-import { exportGuildToBlueprint } from "./reconciler/exporter.js";
+import { exportGuildToBlueprint, exportGuildWithState } from "./reconciler/exporter.js";
 import { formatPlan } from "./reconciler/helpers.js";
 import { formatGuildInspection, inspectGuild } from "./reconciler/inspector.js";
 import type { GuildBlueprint } from "./schema/blueprint.js";
 import { loadAndValidateBlueprint } from "./schema/validate.js";
-import { defaultStatePath, loadGuildState } from "./state/store.js";
+import { defaultStatePath, loadGuildState, saveGuildState } from "./state/store.js";
 
 const DEFAULT_BLUEPRINT = "configs/example/blueprint.json";
 
@@ -59,6 +60,9 @@ const BOOLEAN_FLAGS = new Set([
   "force",
   "offline",
   "read-only",
+  "exit-code",
+  "write-state",
+  "publish",
 ]);
 
 function parseArgs(argv: string[]): ParsedArgs {
@@ -103,7 +107,8 @@ Commands:
   inspect                    Inspect live Discord server roles, channels, AutoMod, emojis & tracked panels
   plan [path]                Dry-run diff of blueprint against the live Discord server
   apply [path]               Reconcile roles, channels, profile, AutoMod, emojis, and panels
-  export [--out <file>]      Export a live Discord server into a blueprint JSON file
+  export [--out <file>]      Export a live Discord server into a blueprint JSON file (--write-state to adopt)
+  announce [path]            Post a branded announcement embed from CLI/CI (--title, --message)
   fleet <subcmd> [manifest]  Run validate, doctor, or plan across multiple guilds (orderedby.fleet.json)
   mcp                        Start the local stdio MCP server for agent/desktop clients
   register-commands [path]   Register slash commands for the target guild
@@ -123,6 +128,14 @@ Options:
   --guild <id>               Override DISCORD_GUILD_ID
   --state <path>             Override state file path (default: state/<guildId>.json)
   --prune                    Include deletion of tracked resources removed from blueprint
+  --exit-code                (plan, fleet plan) Exit 0 when clean, 2 when drift is detected, 1 on error
+  --write-state              (export) Also write a matching state/<guildId>.json to adopt the live server
+  --title <text>             (announce) Announcement headline
+  --message <text>           (announce) Announcement body (supports \\n and template tokens)
+  --channel <keyOrId>        (announce) Target channel key, name, or snowflake ID
+  --ping <roleKeyOrId>       (announce) Optional role key, name, or snowflake ID to mention
+  --url <url>                (announce) Optional call-to-action link button URL
+  --publish                  (announce) Crosspost when posting to an Announcement channel
   --all                      (plan) Show unchanged resources too
   --json                     (init, validate, doctor, inspect, plan, fleet) Emit machine-readable JSON output
   --no-panels                (apply) Skip posting/updating managed message panels
@@ -389,6 +402,12 @@ async function main(): Promise<void> {
         console.log(formatFleetPlanReport(report));
       }
       if (!report.ok) process.exit(1);
+      if (
+        parsed.flags["exit-code"] &&
+        report.summary.totalCreate + report.summary.totalUpdate + report.summary.totalDelete > 0
+      ) {
+        process.exit(2);
+      }
       return;
     }
 
@@ -429,10 +448,31 @@ async function main(): Promise<void> {
         ? parsed.flags.out
         : `configs/exported-${guildId}.json`;
 
+    const absOut = path.resolve(outPath);
+    if (parsed.flags["write-state"]) {
+      const { blueprint: exported, state: exportedState } = await withGuild(
+        token,
+        guildId,
+        null,
+        (guild) => exportGuildWithState(guild),
+      );
+      writeFileSync(absOut, `${JSON.stringify(exported, null, 2)}\n`, "utf8");
+      const statePath =
+        typeof parsed.flags.state === "string"
+          ? path.resolve(parsed.flags.state)
+          : (process.env.ORDEREDBY_STATE_FILE ?? process.env.GUILD_STATE_FILE)
+            ? path.resolve((process.env.ORDEREDBY_STATE_FILE ?? process.env.GUILD_STATE_FILE)!)
+            : defaultStatePath(guildId);
+      saveGuildState(statePath, exportedState);
+      console.log(
+        `Exported guild "${exported.server.name}" (${guildId}) to ${absOut} and saved adoption state to ${statePath}`,
+      );
+      return;
+    }
+
     const exported = await withGuild(token, guildId, null, (guild) =>
       exportGuildToBlueprint(guild),
     );
-    const absOut = path.resolve(outPath);
     writeFileSync(absOut, `${JSON.stringify(exported, null, 2)}\n`, "utf8");
     console.log(`Exported guild "${exported.server.name}" (${guildId}) to ${absOut}`);
     return;
@@ -471,6 +511,44 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(plan, null, 2));
     } else {
       console.log(formatPlan(plan, Boolean(parsed.flags.all)));
+    }
+    if (
+      parsed.flags["exit-code"] &&
+      plan.summary.create + plan.summary.update + plan.summary.delete > 0
+    ) {
+      process.exit(2);
+    }
+    return;
+  }
+
+  if (parsed.command === "announce") {
+    const title = typeof parsed.flags.title === "string" ? parsed.flags.title : "";
+    const message = typeof parsed.flags.message === "string" ? parsed.flags.message : "";
+    if (!title || !message) {
+      throw new Error("`announce` requires --title <headline> and --message <body>");
+    }
+    const result = await withGuild(token, guildId, blueprint, (guild) =>
+      postAnnouncement(guild, blueprint, state, {
+        title,
+        message,
+        channelKeyOrId:
+          typeof parsed.flags.channel === "string" ? parsed.flags.channel : undefined,
+        pingRoleKeyOrId:
+          typeof parsed.flags.ping === "string" ? parsed.flags.ping : undefined,
+        url: typeof parsed.flags.url === "string" ? parsed.flags.url : undefined,
+        urlLabel:
+          typeof parsed.flags["url-label"] === "string"
+            ? parsed.flags["url-label"]
+            : undefined,
+        publish: Boolean(parsed.flags.publish),
+      }),
+    );
+    if (parsed.flags.json) {
+      console.log(JSON.stringify(result, null, 2));
+    } else {
+      console.log(
+        `Posted announcement in #${result.channelName} (${result.messageUrl})${result.crossposted ? " [crossposted]" : ""}`,
+      );
     }
     return;
   }
