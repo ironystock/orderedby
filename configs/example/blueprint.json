@@ -1,13 +1,14 @@
 {
+  "$schema": "../../blueprint.schema.json",
   "schemaVersion": "1",
   "id": "example-community",
   "brand": {
     "name": "Example Community",
-    "tagline": "A clean starter Discord blueprint built with GuildForge.",
+    "tagline": "A clean starter Discord blueprint built with OrderedBy.",
     "accentColor": "#5865F2",
     "secondaryColor": "#57F287",
     "dangerColor": "#ED4245",
-    "footerText": "Powered by GuildForge",
+    "footerText": "Powered by OrderedBy",
     "website": "https://example.com/",
     "links": [
       {

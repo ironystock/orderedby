@@ -1,0 +1,489 @@
+{
+  "$schema": "../../blueprint.schema.json",
+  "schemaVersion": "1",
+  "id": "studio-example",
+  "brand": {
+    "name": "Pinecone Studio",
+    "tagline": "A full-featured studio & community Discord template showcasing roles, forums, panels, support threads, and AutoMod.",
+    "accentColor": "#E07A3F",
+    "secondaryColor": "#F2C14E",
+    "successColor": "#57F287",
+    "dangerColor": "#ED4245",
+    "footerText": "Pinecone Studio · Powered by OrderedBy",
+    "website": "https://example.com/",
+    "contactEmail": "hello@example.com",
+    "links": [
+      {
+        "label": "Homepage",
+        "url": "https://example.com/",
+        "description": "Studio site and release notes",
+        "emoji": "🌲"
+      },
+      {
+        "label": "Docs",
+        "url": "https://example.com/docs",
+        "description": "Guides and FAQ",
+        "emoji": "📖"
+      }
+    ],
+    "projects": [
+      {
+        "key": "alpha",
+        "name": "Project Alpha",
+        "status": "Live · v1.2",
+        "summary": "Flagship release with daily community challenges.",
+        "url": "https://example.com/alpha",
+        "channelKey": "alpha-chat",
+        "feedbackChannelKey": "alpha-feedback",
+        "roleKey": "alpha"
+      },
+      {
+        "key": "beta",
+        "name": "Project Beta",
+        "status": "In development · Early playtest",
+        "summary": "Upcoming prototype open to opt-in playtesters.",
+        "url": "https://example.com/beta",
+        "channelKey": "playtest-chat",
+        "feedbackChannelKey": "playtest-bugs",
+        "roleKey": "playtester"
+      }
+    ]
+  },
+  "server": {
+    "name": "Pinecone Studio",
+    "description": "Official community for Pinecone Studio — updates, feedback, and playtesting.",
+    "verificationLevel": "low",
+    "defaultMessageNotifications": "only_mentions",
+    "explicitContentFilter": "all_members",
+    "systemChannelKey": "introductions",
+    "rulesChannelKey": "rules",
+    "publicUpdatesChannelKey": "bot-ops"
+  },
+  "roles": [
+    {
+      "key": "admin",
+      "name": "Admin",
+      "color": "#ED4245",
+      "hoist": true,
+      "mentionable": false,
+      "permissions": ["Administrator"],
+      "category": "staff",
+      "selfAssignable": false,
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "moderator",
+      "name": "Moderator",
+      "color": "#E07A3F",
+      "hoist": true,
+      "mentionable": true,
+      "permissions": [
+        "KickMembers",
+        "BanMembers",
+        "ModerateMembers",
+        "ManageMessages",
+        "ManageThreads"
+      ],
+      "category": "staff",
+      "selfAssignable": false,
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "playtester",
+      "name": "Playtester",
+      "color": "#57F287",
+      "hoist": true,
+      "mentionable": false,
+      "permissions": [],
+      "category": "access",
+      "selfAssignable": true,
+      "description": "Unlock the playtesting category and bug forum",
+      "emoji": "🧪",
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "alpha",
+      "name": "Project Alpha",
+      "color": "#F2C14E",
+      "hoist": false,
+      "mentionable": false,
+      "permissions": [],
+      "category": "game",
+      "selfAssignable": true,
+      "description": "Updates and discussion for Project Alpha",
+      "emoji": "✨",
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "announcements",
+      "name": "Announcements",
+      "color": "#5865F2",
+      "hoist": false,
+      "mentionable": false,
+      "permissions": [],
+      "category": "ping",
+      "selfAssignable": true,
+      "description": "Release announcements and major news",
+      "emoji": "📣",
+      "assignOnJoin": false,
+      "assignOnRulesAccept": false
+    },
+    {
+      "key": "member",
+      "name": "Member",
+      "color": "#E5E7EB",
+      "hoist": false,
+      "mentionable": false,
+      "permissions": [
+        "ViewChannel",
+        "SendMessages",
+        "SendMessagesInThreads",
+        "AddReactions",
+        "AttachFiles",
+        "EmbedLinks",
+        "ReadMessageHistory",
+        "Connect",
+        "Speak"
+      ],
+      "category": "member",
+      "selfAssignable": false,
+      "assignOnJoin": false,
+      "assignOnRulesAccept": true
+    }
+  ],
+  "categories": [
+    {
+      "key": "start-here",
+      "name": "START HERE",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "allow": ["ViewChannel", "ReadMessageHistory"],
+          "deny": ["SendMessages", "AddReactions"]
+        },
+        {
+          "role": "moderator",
+          "allow": ["SendMessages", "ManageMessages"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "rules",
+          "name": "rules",
+          "type": "text",
+          "topic": "Accept the rules below to unlock community channels."
+        },
+        {
+          "key": "roles",
+          "name": "roles",
+          "type": "text",
+          "topic": "Pick optional topic, ping, and playtest roles."
+        },
+        {
+          "key": "announcements",
+          "name": "announcements",
+          "type": "announcement",
+          "topic": "Official releases and major updates."
+        }
+      ]
+    },
+    {
+      "key": "lounge",
+      "name": "COMMUNITY",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "allow": ["ViewChannel", "ReadMessageHistory"],
+          "deny": ["SendMessages"]
+        },
+        {
+          "role": "member",
+          "allow": ["SendMessages", "AddReactions", "CreatePublicThreads"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "general",
+          "name": "general",
+          "type": "text",
+          "topic": "General community chat."
+        },
+        {
+          "key": "introductions",
+          "name": "introductions",
+          "type": "text",
+          "topic": "Say hello and tell us what you're building or playing."
+        },
+        {
+          "key": "alpha-chat",
+          "name": "alpha-chat",
+          "type": "text",
+          "topic": "Discussion for Project Alpha."
+        },
+        {
+          "key": "alpha-feedback",
+          "name": "alpha-feedback",
+          "type": "forum",
+          "topic": "Share bugs, ideas, and feedback for Project Alpha.",
+          "forumTags": [
+            { "name": "Bug", "moderated": false, "emoji": "🐛" },
+            { "name": "Idea", "moderated": false, "emoji": "💡" },
+            { "name": "Fixed", "moderated": true, "emoji": "✅" }
+          ],
+          "defaultSortOrder": "latest_activity",
+          "defaultForumLayout": "list_view"
+        }
+      ]
+    },
+    {
+      "key": "playtesting",
+      "name": "PLAYTESTING",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "deny": ["ViewChannel"]
+        },
+        {
+          "role": "playtester",
+          "allow": ["ViewChannel", "SendMessages", "ReadMessageHistory", "AttachFiles"]
+        },
+        {
+          "role": "moderator",
+          "allow": ["ViewChannel", "SendMessages", "ManageMessages", "ManageThreads"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "playtest-chat",
+          "name": "playtest-chat",
+          "type": "text",
+          "topic": "Active prototype notes and playtest chatter."
+        },
+        {
+          "key": "playtest-bugs",
+          "name": "playtest-bugs",
+          "type": "forum",
+          "topic": "File prototype bug reports here.",
+          "forumTags": [
+            { "name": "Bug", "moderated": false, "emoji": "🐛" },
+            { "name": "Resolved", "moderated": true, "emoji": "✅" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "support",
+      "name": "SUPPORT",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "allow": ["ViewChannel", "ReadMessageHistory"],
+          "deny": ["SendMessages"]
+        },
+        {
+          "role": "moderator",
+          "allow": ["SendMessages", "ManageThreads"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "help-and-support",
+          "name": "help-and-support",
+          "type": "text",
+          "topic": "Need help? Click the button below to open a private support thread."
+        }
+      ]
+    },
+    {
+      "key": "voice",
+      "name": "VOICE",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "allow": ["ViewChannel"],
+          "deny": ["Connect"]
+        },
+        {
+          "role": "member",
+          "allow": ["Connect", "Speak"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "voice-lounge",
+          "name": "Lounge",
+          "type": "voice",
+          "userLimit": 12
+        }
+      ]
+    },
+    {
+      "key": "staff",
+      "name": "STAFF",
+      "permissions": [
+        {
+          "role": "@everyone",
+          "deny": ["ViewChannel"]
+        },
+        {
+          "role": "moderator",
+          "allow": ["ViewChannel", "SendMessages", "ReadMessageHistory"]
+        }
+      ],
+      "channels": [
+        {
+          "key": "bot-ops",
+          "name": "bot-ops",
+          "type": "text",
+          "topic": "Discord community updates and bot operations."
+        },
+        {
+          "key": "mod-log",
+          "name": "mod-log",
+          "type": "text",
+          "topic": "Automated join/leave, support, and moderation audit log."
+        }
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "key": "rules-card",
+      "channelKey": "rules",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Welcome to {{brand.name}}",
+          "description": "1. Be respectful and welcoming.\n2. Keep posts on-topic and follow Discord's Community Guidelines.\n\nClick below to unlock {{#general}} and pick roles in {{#roles}}.",
+          "color": "accent"
+        }
+      ],
+      "components": [
+        {
+          "type": "rules_accept",
+          "label": "I agree — unlock chat",
+          "emoji": "✅",
+          "style": "success"
+        }
+      ]
+    },
+    {
+      "key": "roles-card",
+      "channelKey": "roles",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Pick Your Roles",
+          "description": "Toggle optional roles anytime. Grabbing {{@playtester}} unlocks the playtesting channels.",
+          "color": "secondary"
+        }
+      ],
+      "components": [
+        {
+          "type": "role_buttons",
+          "roleKeys": ["alpha", "playtester", "announcements"],
+          "style": "primary"
+        }
+      ]
+    },
+    {
+      "key": "support-card",
+      "channelKey": "help-and-support",
+      "pin": true,
+      "embeds": [
+        {
+          "title": "Help & Support",
+          "description": "Click below to spin up a private support thread with our team.",
+          "color": "accent"
+        }
+      ],
+      "components": [
+        {
+          "type": "support_ticket",
+          "label": "Open Support Thread",
+          "emoji": "🎫",
+          "style": "primary",
+          "modalTitle": "Contact Support"
+        }
+      ]
+    }
+  ],
+  "autoMod": [
+    {
+      "key": "mention-spam",
+      "name": "OrderedBy: Block Mention Spam",
+      "enabled": true,
+      "trigger": {
+        "type": "mention_spam",
+        "limit": 6
+      },
+      "exemptRoleKeys": ["admin", "moderator"],
+      "exemptChannelKeys": [],
+      "actions": [
+        {
+          "type": "block_message",
+          "customMessage": "Please avoid mass-mentioning members."
+        },
+        {
+          "type": "alert",
+          "channelKey": "mod-log"
+        }
+      ]
+    },
+    {
+      "key": "block-invites",
+      "name": "OrderedBy: Block Unsolicited Invites",
+      "enabled": true,
+      "trigger": {
+        "type": "keyword",
+        "keywords": ["discord.gg/*", "discord.com/invite/*"],
+        "regexPatterns": [],
+        "allowList": []
+      },
+      "exemptRoleKeys": ["admin", "moderator"],
+      "exemptChannelKeys": [],
+      "actions": [
+        {
+          "type": "block_message",
+          "customMessage": "External Discord invite links are disabled here."
+        },
+        {
+          "type": "alert",
+          "channelKey": "mod-log"
+        }
+      ]
+    }
+  ],
+  "emojis": [],
+  "bot": {
+    "staffRoleKeys": ["admin", "moderator"],
+    "adminRoleKeys": ["admin"],
+    "modLogChannelKey": "mod-log",
+    "welcomeChannelKey": "introductions",
+    "welcomeMessage": "Hello, {{user}}! Welcome to **{{server.name}}** — accept the rules in {{#rules}} to unlock chat and grab your roles in {{#roles}}.",
+    "support": {
+      "channelKey": "help-and-support",
+      "staffRoleKeys": ["admin", "moderator"],
+      "welcomeMessage": "Thanks for reaching out! Share any details here and someone from **{{brand.name}}** will reply soon.",
+      "autoArchiveMinutes": 4320
+    },
+    "catalogCommand": {
+      "name": "games",
+      "description": "See studio releases and official links"
+    },
+    "feedback": {
+      "enabled": true,
+      "defaultChannelKey": "alpha-feedback"
+    },
+    "logging": {
+      "memberJoinLeave": true,
+      "messageDelete": false,
+      "messageEdit": false,
+      "modActions": true
+    }
+  }
+}

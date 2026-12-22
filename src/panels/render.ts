@@ -16,11 +16,11 @@ import type {
 import { hashPayload } from "../state/store.js";
 
 export const CUSTOM_ID_PREFIX = {
-  RULES_ACCEPT: "gf:rules:accept",
-  ROLE_TOGGLE: "gf:role:toggle:",
-  ROLE_SELECT: "gf:role:select:",
-  SUPPORT_OPEN: "gf:support:open:",
-  SUPPORT_CLOSE: "gf:support:close",
+  RULES_ACCEPT: "ob:rules:accept",
+  ROLE_TOGGLE: "ob:role:toggle:",
+  ROLE_SELECT: "ob:role:select:",
+  SUPPORT_OPEN: "ob:support:open:",
+  SUPPORT_CLOSE: "ob:support:close",
 } as const;
 
 export interface MentionContext {

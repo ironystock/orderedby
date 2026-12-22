@@ -29,7 +29,12 @@ import {
   sendModLog,
 } from "./context.js";
 
-const SUPPORT_MODAL_PREFIX = "gf:support:modal:";
+const SUPPORT_MODAL_PREFIX = "ob:support:modal:";
+
+function normalizeCustomId(id: string): string {
+  // Backwards-compatible support for panels/threads created under the pre-rename "gf:" prefix
+  return id.startsWith("gf:") ? `ob:${id.slice(3)}` : id;
+}
 
 export async function handleButtonInteraction(
   interaction: ButtonInteraction,
@@ -37,7 +42,7 @@ export async function handleButtonInteraction(
 ): Promise<void> {
   if (!interaction.guild || !interaction.member) return;
   const member = interaction.member as GuildMember;
-  const id = interaction.customId;
+  const id = normalizeCustomId(interaction.customId);
 
   // 1. Accept rules button
   if (id === CUSTOM_ID_PREFIX.RULES_ACCEPT) {
@@ -213,7 +218,7 @@ export async function handleSelectMenuInteraction(
   ctx: BotContext,
 ): Promise<void> {
   if (!interaction.guild || !interaction.member) return;
-  const id = interaction.customId;
+  const id = normalizeCustomId(interaction.customId);
   if (!id.startsWith(CUSTOM_ID_PREFIX.ROLE_SELECT)) return;
 
   const member = interaction.member as GuildMember;
@@ -267,7 +272,8 @@ export async function handleModalSubmitInteraction(
   ctx: BotContext,
 ): Promise<void> {
   if (!interaction.guild) return;
-  if (!interaction.customId.startsWith(SUPPORT_MODAL_PREFIX)) return;
+  const id = normalizeCustomId(interaction.customId);
+  if (!id.startsWith(SUPPORT_MODAL_PREFIX)) return;
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 

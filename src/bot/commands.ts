@@ -536,7 +536,7 @@ async function handleServerCommand(
     });
     const embed = new EmbedBuilder()
       .setColor(hexToInt(ctx.blueprint.brand.accentColor))
-      .setTitle(`${guild.name} — GuildForge Status`)
+      .setTitle(`${guild.name} — OrderedBy Status`)
       .addFields(
         { name: "Blueprint", value: `\`${ctx.blueprint.id}\``, inline: true },
         { name: "Members", value: `${guild.memberCount}`, inline: true },

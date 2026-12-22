@@ -1,0 +1,96 @@
+# OrderedBy — Agent Playbook
+
+OrderedBy is a declarative Discord server scaffolder, reconciler, and management bot designed for **agent-led setup and ongoing maintenance**.
+
+If you are a coding agent asked to set up, customize, reconcile, or deploy a Discord server with OrderedBy, follow this playbook.
+
+---
+
+## 1. Key Concepts & Files
+
+- **Blueprint (`blueprint.json`)**: Declarative JSON spec for roles, categories, channels (text, announcement, forum, voice), permission overwrites, server profile, AutoMod rules, custom emojis, managed panels, and bot behavior.
+- **JSON Schema (`blueprint.schema.json`)**: Auto-generated from `src/schema/blueprint.ts` (`npm run schema`). Reference `"$schema": "<relative-path>/blueprint.schema.json"` and inspect it for exact field names, enums, and Discord length limits.
+- **Starter templates**:
+  - `configs/example/blueprint.json` — minimal starter (4 roles, 3 categories, rules + role panels).
+  - `configs/studio-example/blueprint.json` — full-featured template (announcements, forums with tags, gated playtest category, support ticket threads, voice, AutoMod, custom `/games` catalog command).
+- **State file (`state/<guildId>.json` or `ORDEREDBY_STATE_FILE`)**: Atomic map from symbolic blueprint keys to live Discord snowflake IDs and SHA-256 panel hashes. Never commit `state/*.json` or `.env`.
+
+---
+
+## 2. Standard Agent Workflow
+
+### Step A — Draft & Validate Offline (No Discord Token Needed)
+1. Copy `configs/example/blueprint.json` or `configs/studio-example/blueprint.json` into the user's server config directory (e.g., `<project>/discord/blueprint.json` or `configs/<server>/blueprint.json`).
+2. Adapt `brand`, `server`, `roles`, `categories`, `panels`, `autoMod`, `emojis`, and `bot` to the user's project/community.
+   - Use template tokens in copy: `{{#channelKey}}`, `{{@roleKey}}`, `{{brand.name}}`, `{{brand.tagline}}`, `{{brand.website}}`, `{{brand.contactEmail}}`, `{{server.name}}`.
+   - Asset paths (`server.iconPath`, `server.bannerPath`, `emojis[].imagePath`) resolve relative to the directory containing `blueprint.json`.
+3. Validate offline (use `--json` for structured output):
+   ```bash
+   npm run validate -- <path/to/blueprint.json> --json
+   ```
+   Fix all errors and warnings before touching Discord.
+
+### Step B — Minimal Human Handoff (Discord Developer Portal)
+Never ask the user to paste bot tokens in chat. Create `.env` from `.env.example` (gitignored) so the user can populate `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, and `DISCORD_GUILD_ID`, and give them this exact 5-step checklist:
+1. Create an application at `https://discord.com/developers/applications` → copy **Application ID** (`DISCORD_CLIENT_ID`). Leave **Interactions Endpoint URL** blank.
+2. Under **Bot**:
+   - Reset/copy token (`DISCORD_TOKEN`).
+   - Turn **Public Bot** OFF.
+   - Turn **Server Members Intent** ON *(required — bot login fails without it)*.
+   - Keep **Presence Intent** OFF. Keep **Message Content Intent** OFF unless `bot.logging.messageDelete` or `messageEdit` is `true`.
+3. Under **OAuth2 → URL Generator**: select `bot` + `applications.commands` scopes and `Administrator` permission, then invite the bot to the target server.
+4. In Discord **Server Settings → Roles**: drag the bot's managed role **above** every role it will manage/reorder/assign.
+5. *(Recommended)* Enable **Community** in **Server Settings → Enable Community** so Announcement and Forum channels create natively (otherwise OrderedBy falls back to standard text channels with warnings). Copy the Server ID (`DISCORD_GUILD_ID`).
+
+### Step C — Plan, Review, Apply, Verify Idempotency
+Always preview before applying:
+```bash
+# 1. Dry-run diff (supports --json and --all)
+npm run plan -- <path/to/blueprint.json>
+
+# 2. Apply changes (non-destructive by default; --prune is opt-in and only deletes state-tracked items)
+npm run apply -- <path/to/blueprint.json>
+
+# 3. Verify idempotency (should report +0 create, ~0 update, -0 delete, !0 warnings)
+npm run plan -- <path/to/blueprint.json>
+
+# 4. Register guild slash commands
+npm run register-commands -- <path/to/blueprint.json>
+```
+
+### Step D — Deploy the Bot Durably (Always-On Single Worker)
+The bot maintains a persistent Discord Gateway WebSocket (~60 MB RAM, no inbound HTTP ports). **Never run the bot as a short-lived background process inside an agent session for production**, and **never run more than 1 replica without sharding** (duplicate instances cause double replies and failed interactions).
+
+#### Recommended: Thin Project `discord/` Folder + Base Image on Fly.io
+Put a 4-file folder in the user's project repo (e.g. `<project>/discord/`):
+- `blueprint.json` + `assets/`
+- `Dockerfile`:
+  ```dockerfile
+  FROM ghcr.io/ironystock/orderedby:latest
+  COPY blueprint.json /config/blueprint.json
+  COPY assets /config/assets
+  ```
+- `fly.toml` (adapt `fly.example.toml`): worker-only (no `[http_service]`), 256 MB shared VM, 1 GB volume mounted at `/data`, `ORDEREDBY_BLUEPRINT=/config/blueprint.json`, `ORDEREDBY_STATE_FILE=/data/state.json`.
+
+Deploy steps:
+1. `flyctl apps create <app-name>`
+2. `flyctl volumes create orderedby_state --region sjc --size 1 --app <app-name> --yes`
+3. Import `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID` as Fly secrets (on Windows PowerShell, strip any UTF-8 BOM before piping to `flyctl secrets import`).
+4. `flyctl deploy --app <app-name> --ha=false` *(critical: `--ha=false` enforces strictly 1 machine)*.
+5. **Seed `/data/state.json`** from your local `state/<guildId>.json` (so `/server plan` and `/server sync` know existing panel message IDs and never post duplicates), then restart the machine and verify `[bot] Online as ...` in `flyctl logs --no-tail`.
+
+---
+
+## 3. Guardrails & Lessons Learned
+
+- **Never leak secrets:** Do not read, echo, or commit `.env` or `state/*.json`.
+- **Always `plan` before `apply`:** Review updates to server name, permissions, or `--prune` deletions before running `apply`.
+- **Community & Boost graceful fallbacks:**
+  - Without Community Mode, announcement/forum channels fall back to text channels with a warning.
+  - Without Boost Level 2 (`BANNER` feature), server banner upload is skipped with a warning and private support threads automatically fall back to public threads.
+- **Discord rate/interaction limits:** Always `deferReply` before multi-step API calls in interactions (e.g. thread creation, `/server sync`) to stay inside Discord's 3-second ack window.
+- **Verification before committing code changes:**
+  ```bash
+  npm run typecheck && npm test && npm run build
+  ```
+  If `src/schema/blueprint.ts` changed, also run `npm run schema` and commit the updated `blueprint.schema.json`.

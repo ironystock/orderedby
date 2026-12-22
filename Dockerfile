@@ -18,4 +18,5 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder /app/dist ./dist
 COPY configs ./configs
 
-CMD ["node", "dist/cli.js", "bot", "--sync-commands"]
+ENTRYPOINT ["node", "/app/dist/cli.js"]
+CMD ["bot", "--sync-commands"]

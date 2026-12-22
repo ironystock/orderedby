@@ -73,7 +73,7 @@ export function formatPlan(plan: ReconcilePlan, includeNoop = false): string {
   };
 
   const lines: string[] = [
-    `GuildForge Plan — blueprint "${plan.blueprintId}" -> guild ${plan.guildId}`,
+    `OrderedBy Plan — blueprint "${plan.blueprintId}" -> guild ${plan.guildId}`,
     `Summary: +${plan.summary.create} create, ~${plan.summary.update} update, -${plan.summary.delete} delete, =${plan.summary.noop} unchanged, !${plan.summary.warn} warnings`,
     "",
   ];

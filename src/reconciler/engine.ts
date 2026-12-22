@@ -743,7 +743,7 @@ async function syncAutoModRule(
         enabled: rule.enabled,
         exemptRoles,
         exemptChannels,
-        reason: "GuildForge reconcile",
+        reason: "OrderedBy reconcile",
       });
       state.autoMod[rule.key] = created.id;
       applied.push(`+ automod "${rule.name}"`);
@@ -758,7 +758,7 @@ async function syncAutoModRule(
           enabled: rule.enabled,
           exemptRoles,
           exemptChannels,
-          reason: "GuildForge reconcile",
+          reason: "OrderedBy reconcile",
         });
         applied.push(`~ automod "${rule.name}" (${changes.join(", ")})`);
       }
@@ -801,7 +801,7 @@ export async function applyGuild(
         hoist: roleSpec.hoist,
         mentionable: roleSpec.mentionable,
         permissions: desiredPerms,
-        reason: "GuildForge reconcile",
+        reason: "OrderedBy reconcile",
       });
       createdAnyRole = true;
       state.roles[roleSpec.key] = created.id;
@@ -822,7 +822,7 @@ export async function applyGuild(
             hoist: roleSpec.hoist,
             mentionable: roleSpec.mentionable,
             permissions: desiredPerms,
-            reason: "GuildForge reconcile",
+            reason: "OrderedBy reconcile",
           });
           applied.push(`~ role "${roleSpec.name}" (${changes.join(", ")})`);
         }
@@ -875,7 +875,7 @@ export async function applyGuild(
         type: ChannelType.GuildCategory,
         position: catIdx,
         permissionOverwrites: catOverwrites.overwrites,
-        reason: "GuildForge reconcile",
+        reason: "OrderedBy reconcile",
       });
       state.categories[cat.key] = category.id;
       applied.push(`+ category "${cat.name}" (${category.id})`);
@@ -890,7 +890,7 @@ export async function applyGuild(
         await category.edit({
           name: cat.name,
           permissionOverwrites: catOverwrites.overwrites,
-          reason: "GuildForge reconcile",
+          reason: "OrderedBy reconcile",
         });
         applied.push(`~ category "${cat.name}"`);
       }
@@ -912,7 +912,7 @@ export async function applyGuild(
           position: chIdx,
           nsfw: ch.nsfw,
           permissionOverwrites: chOverwrites.overwrites,
-          reason: "GuildForge reconcile",
+          reason: "OrderedBy reconcile",
         };
         if (targetType !== ChannelType.GuildVoice) {
           if (ch.topic) createOpts.topic = ch.topic;
@@ -961,7 +961,7 @@ export async function applyGuild(
               nsfw: ch.nsfw,
               userLimit: ch.userLimit,
               permissionOverwrites: chOverwrites.overwrites,
-              reason: "GuildForge reconcile",
+              reason: "OrderedBy reconcile",
             });
           } else if (existingCh.type === ChannelType.GuildForum) {
             const forum = existingCh as ForumChannel;
@@ -982,7 +982,7 @@ export async function applyGuild(
                 : undefined,
               defaultSortOrder: toForumSortOrder(ch.defaultSortOrder),
               defaultForumLayout: toForumLayout(ch.defaultForumLayout),
-              reason: "GuildForge reconcile",
+              reason: "OrderedBy reconcile",
             });
           } else {
             await (existingCh as TextChannel).edit({
@@ -992,7 +992,7 @@ export async function applyGuild(
               nsfw: ch.nsfw,
               rateLimitPerUser: ch.slowmodeSeconds,
               permissionOverwrites: chOverwrites.overwrites,
-              reason: "GuildForge reconcile",
+              reason: "OrderedBy reconcile",
             });
           }
           applied.push(`~ channel #${desiredName} (${changes.join(", ")})`);
@@ -1016,7 +1016,7 @@ export async function applyGuild(
           explicitContentFilter: toExplicitContentFilter(
             blueprint.server.explicitContentFilter,
           ),
-          reason: "GuildForge reconcile",
+          reason: "OrderedBy reconcile",
         };
 
         if (
@@ -1079,7 +1079,7 @@ export async function applyGuild(
         const created = await guild.emojis.create({
           attachment: image,
           name: emojiSpec.name,
-          reason: "GuildForge reconcile",
+          reason: "OrderedBy reconcile",
         });
         state.emojis[emojiSpec.key] = created.id;
         applied.push(`+ emoji :${emojiSpec.name}:`);
@@ -1140,12 +1140,12 @@ export async function applyGuild(
           applied.push(`~ panel "${panel.key}" in #${textChannel.name}`);
         }
         if (panel.pin && !existingMsg.pinned) {
-          await existingMsg.pin("GuildForge managed panel").catch(() => null);
+          await existingMsg.pin("OrderedBy managed panel").catch(() => null);
         }
       } else {
         const sent = await textChannel.send(rendered.payload);
         if (panel.pin) {
-          await sent.pin("GuildForge managed panel").catch(() => null);
+          await sent.pin("OrderedBy managed panel").catch(() => null);
         }
         state.panels[panel.key] = {
           channelId,
@@ -1167,7 +1167,7 @@ export async function applyGuild(
       if (!bpChannelKeys.has(key)) {
         const ch = guild.channels.cache.get(id);
         if (ch) {
-          await ch.delete("GuildForge prune").catch((err) => {
+          await ch.delete("OrderedBy prune").catch((err) => {
             warnings.push(`Failed to prune channel ${key}: ${String(err)}`);
           });
           applied.push(`- channel "${ch.name}"`);
@@ -1181,7 +1181,7 @@ export async function applyGuild(
       if (!bpCatKeys.has(key)) {
         const cat = guild.channels.cache.get(id);
         if (cat) {
-          await cat.delete("GuildForge prune").catch((err) => {
+          await cat.delete("OrderedBy prune").catch((err) => {
             warnings.push(`Failed to prune category ${key}: ${String(err)}`);
           });
           applied.push(`- category "${cat.name}"`);
@@ -1195,7 +1195,7 @@ export async function applyGuild(
       if (!bpRoleKeys.has(key)) {
         const role = guild.roles.cache.get(id);
         if (role && role.position < botHighestPosition) {
-          await role.delete("GuildForge prune").catch((err) => {
+          await role.delete("OrderedBy prune").catch((err) => {
             warnings.push(`Failed to prune role ${key}: ${String(err)}`);
           });
           applied.push(`- role "${role.name}"`);

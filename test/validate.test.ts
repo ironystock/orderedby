@@ -8,18 +8,18 @@ import {
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
-test("Rectangl Games blueprint passes validation with zero errors or warnings", () => {
+test("Studio example blueprint passes validation with zero errors or warnings", () => {
   const res = loadAndValidateBlueprint(
-    path.join(ROOT, "configs/rectangl-games/blueprint.json"),
+    path.join(ROOT, "configs/studio-example/blueprint.json"),
   );
   assert.equal(res.ok, true, `Unexpected errors: ${JSON.stringify(res.errors)}`);
   assert.equal(res.warnings.length, 0, `Unexpected warnings: ${JSON.stringify(res.warnings)}`);
   assert.ok(res.blueprint);
-  assert.equal(res.blueprint.id, "rectangl-games");
+  assert.equal(res.blueprint.id, "studio-example");
   assert.equal(res.blueprint.bot.catalogCommand.name, "games");
 });
 
-test("Example blueprint passes validation with zero errors or warnings", () => {
+test("Minimal example blueprint passes validation with zero errors or warnings", () => {
   const res = loadAndValidateBlueprint(
     path.join(ROOT, "configs/example/blueprint.json"),
   );

@@ -310,6 +310,7 @@ export const botConfigSchema = z.object({
 });
 
 export const guildBlueprintSchema = z.object({
+  $schema: z.string().optional(),
   schemaVersion: z.literal("1"),
   id: slugSchema,
   brand: brandSpecSchema,

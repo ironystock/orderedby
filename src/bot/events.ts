@@ -52,7 +52,7 @@ export function registerBotEvents(client: Client, ctx: BotContext): void {
     for (const spec of joinRoles) {
       const roleId = resolveRoleId(member.guild, ctx, spec.key);
       if (roleId) {
-        await member.roles.add(roleId, "GuildForge auto-role on join").catch((err) => {
+        await member.roles.add(roleId, "OrderedBy auto-role on join").catch((err) => {
           console.warn(`[join] Could not assign ${spec.name}: ${String(err)}`);
         });
       }

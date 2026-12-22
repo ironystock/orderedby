@@ -116,7 +116,7 @@ function createMockGuild(opts: { features?: string[]; name?: string } = {}) {
   makeRole({ id: guildId, name: "@everyone", position: 0, editable: false });
   const botRole = makeRole({
     id: "900000000000000099",
-    name: "GuildForge Bot",
+    name: "OrderedBy Bot",
     position: 50,
     managed: true,
     editable: false,
@@ -538,7 +538,7 @@ function makeSampleBlueprint(): GuildBlueprint {
 }
 
 test("planGuild + applyGuild scaffolds a mock guild and is strictly idempotent on second run", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "guildforge-mock-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "orderedby-mock-"));
   try {
     const statePath = path.join(dir, "state.json");
     const blueprint = makeSampleBlueprint();
@@ -582,7 +582,7 @@ test("planGuild + applyGuild scaffolds a mock guild and is strictly idempotent o
 });
 
 test("planGuild + applyGuild detects targeted AutoMod, topic, and panel edits in-place", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "guildforge-edit-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "orderedby-edit-"));
   try {
     const statePath = path.join(dir, "state.json");
     const blueprint = makeSampleBlueprint();
@@ -619,7 +619,7 @@ test("planGuild + applyGuild detects targeted AutoMod, topic, and panel edits in
 });
 
 test("applyGuild reorders out-of-order editable roles and skips non-editable roles safely", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "guildforge-roles-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "orderedby-roles-"));
   try {
     const statePath = path.join(dir, "state.json");
     const blueprint = makeSampleBlueprint();
@@ -644,7 +644,7 @@ test("applyGuild reorders out-of-order editable roles and skips non-editable rol
 });
 
 test("applyGuild with prune removes only state-tracked deleted resources and leaves untracked ones", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "guildforge-prune-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "orderedby-prune-"));
   try {
     const statePath = path.join(dir, "state.json");
     const blueprint = makeSampleBlueprint();
@@ -675,7 +675,7 @@ test("applyGuild with prune removes only state-tracked deleted resources and lea
 });
 
 test("Non-Community guild warns and falls back announcement/forum channels to text", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "guildforge-nocomm-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "orderedby-nocomm-"));
   try {
     const statePath = path.join(dir, "state.json");
     const blueprint = makeSampleBlueprint();
@@ -696,7 +696,7 @@ test("Non-Community guild warns and falls back announcement/forum channels to te
 });
 
 test("exportGuildToBlueprint produces a schema-valid blueprint matching the live mock guild", async () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "guildforge-export-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "orderedby-export-"));
   try {
     const statePath = path.join(dir, "state.json");
     const blueprint = makeSampleBlueprint();
