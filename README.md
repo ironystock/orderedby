@@ -4,7 +4,7 @@ Declarative Discord server scaffolder, idempotent reconciler, and live managemen
 
 Define your entire Discord server in a single version-controlled `blueprint.json` (roles, hierarchy, categories, text/announcement/forum/voice channels, permission overwrites, server profile, AutoMod rules, custom emojis, interactive panels, and bot commands), validate it offline, preview diffs with `plan`, apply idempotently with `apply`, and run the matching management bot as a single lightweight worker.
 
-> **Using a coding agent?** Point your agent at [`AGENTS.md`](./AGENTS.md) and [`blueprint.schema.json`](./blueprint.schema.json). It contains the full playbook from drafting a blueprint to deploying an always-on worker.
+> **Using a coding agent?** Point your agent at [`AGENTS.md`](./AGENTS.md) and [`blueprint.schema.json`](./blueprint.schema.json). It contains the full playbook from drafting a blueprint to deploying an always-on worker. See [`ROADMAP.md`](./ROADMAP.md) for upcoming multi-target deploy templates, modular agent skills, and local MCP plans.
 
 ---
 
