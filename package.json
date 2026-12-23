@@ -4,7 +4,7 @@
   "description": "Declarative Discord server scaffolder, reconciler, and management bot built for agent-led workflows.",
   "license": "MIT",
   "type": "module",
-  "homepage": "https://github.com/ironystock/orderedby#readme",
+  "homepage": "https://orderedby.dev/",
   "bugs": {
     "url": "https://github.com/ironystock/orderedby/issues"
   },

@@ -1,11 +1,13 @@
-# OrderedBy
+# [![OrderedBy — Discord as code. Run by your agent.](.github/brand/repo-header-2560x680.png)](https://orderedby.dev/)
 
 [![CI](https://github.com/ironystock/orderedby/actions/workflows/ci.yml/badge.svg)](https://github.com/ironystock/orderedby/actions/workflows/ci.yml)
 [![Container](https://github.com/ironystock/orderedby/actions/workflows/docker.yml/badge.svg)](https://github.com/ironystock/orderedby/pkgs/container/orderedby)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node >= 20](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org/)
 
-Declarative Discord server scaffolder, idempotent reconciler, local MCP server, and live management bot — built for **agent-led** and builder-centric workflows.
+Keep roles, channels, and permissions in one file. Review the diff before your agent applies it to Discord.
+
+[Quickstart](https://orderedby.dev/docs/) · [Agent skills and MCP](https://orderedby.dev/docs/agents/) · [CLI reference](https://orderedby.dev/docs/cli/) · [Brand kit](https://orderedby.dev/brand/)
 
 Define your entire Discord server in a version-controlled `blueprint.json` (roles & Boost role icons, hierarchy, categories, text/announcement/forum/voice/stage channels, permission overwrites, server profile, Community Welcome Screen & Onboarding, AutoMod rules, custom emojis & stickers, interactive panels, and bot commands — with `extends` inheritance), validate it offline, preview diffs with `plan`, apply idempotently with `apply`, and run the matching management bot as a single lightweight worker.
 
