@@ -64,3 +64,8 @@ OrderedBy is built for **agent-led Discord infrastructure and operations** — d
   - Run one lightweight worker managing multiple guilds from `orderedby.fleet.json` with per-guild blueprint and state routing.
 - **Expanded Starter Template Library**
   - Curated `orderedby init --template` presets: `minimal`, `studio`, `oss`, `saas`, and `creator`.
+
+---
+
+## Pending Release Ops *(Next Session)*
+- **Publish `orderedby` to npm**: Package name `orderedby` was verified available as of v0.6.1. Either configure `NPM_TOKEN` in GitHub Actions secrets and trigger `.github/workflows/release.yml`, or run `npm login && npm publish --access public` locally, then verify `npx -y orderedby --help`.
