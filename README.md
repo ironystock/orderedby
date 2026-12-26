@@ -4,6 +4,7 @@
 [![Container](https://github.com/ironystock/orderedby/actions/workflows/docker.yml/badge.svg)](https://github.com/ironystock/orderedby/pkgs/container/orderedby)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node >= 20](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org/)
+[![M8ven Score](https://m8ven.ai/badge/mcp/ironystock-orderedby-dxp4aa?v=58f31856fde6b49ea7a62e2b311c3c8e)](https://m8ven.ai/mcp/ironystock-orderedby-dxp4aa?s=readme)
 
 Keep roles, channels, and permissions in one file. Review the diff before your agent applies it to Discord.
 
